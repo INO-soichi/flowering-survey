@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>A区 開花調査（試作）</title>
+<style>
+:root{color-scheme:light;--g:#2E7D52;--gd:#246A44;--r:#C8323F;--bg:#F4F7F3;--line:#D9E2DB;--in:#C9D6CD;--t:#17241D;--s:#4F5E55}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:16px/1.6 'Noto Sans JP',system-ui,sans-serif;font-variant-numeric:tabular-nums;padding-bottom:88px}
+main,header>div{max-width:720px;margin:auto;padding:0 16px}
+header{background:#fff;border-bottom:1px solid var(--line);padding:10px 0;margin-bottom:16px}
+header>div{display:flex;align-items:center;gap:10px}
+.mark{background:var(--r);color:#fff;font-weight:700;border-radius:8px;width:34px;height:34px;display:grid;place-items:center}
+h1{font-size:17px;margin:0;line-height:1.3}h1 small{display:block;font-size:13px;font-weight:400;color:var(--s)}
+h2{font-size:22px;margin:0 0 12px}h3{font-size:17px;margin:0 0 8px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.sub{font-size:13px;color:var(--s)}
+button{min-height:48px;border-radius:12px;font:700 15px/1.3 inherit;font-family:inherit;padding:8px 16px;border:1px solid var(--in);background:#fff;color:var(--g);cursor:pointer}
+button.pri{background:var(--g);border-color:var(--g);color:#fff}button.pri:active{background:var(--gd)}
+button.key{background:var(--r);border-color:var(--r);color:#fff;width:100%;min-height:56px;font-size:17px}
+button[aria-pressed=true]{background:#E2F0E6;border-color:var(--g);color:#22663F}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #1B568F;outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>.grow{flex:1 1 130px}
+label{display:block;font-weight:700;font-size:15px;margin-bottom:4px}
+input,select{width:100%;min-height:48px;border:1px solid var(--in);border-radius:12px;padding:8px 12px;font:16px inherit;font-family:inherit;font-size:16px;background:#fff;color:var(--t)}
+.field{margin-bottom:14px}.field input{font-size:22px;font-weight:700}.field input.bad{border:2px solid #9E2219}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.prev{font-size:13px;color:var(--s);font-weight:400}
+.tag{display:inline-block;font-size:13px;font-weight:700;border-radius:99px;padding:2px 10px;white-space:nowrap}
+.ok{color:#22663F;background:#E2F0E6}.warn{color:#7A4A00;background:#FFF1D6}.bad-t{color:#9E2219;background:#FBE3E1}.info{color:#1B568F;background:#E4EEF8}.none{color:#4F5E55;background:#ECEFEC}
+.issue{border-radius:12px;padding:12px;margin-bottom:10px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}.chips button{padding:6px 4px;min-width:0}
+.chips .done{background:#E2F0E6;color:#22663F}.chips .flag{background:#FFF1D6;color:#7A4A00}.chips .dead{background:#ECEFEC;color:#4F5E55;text-decoration:line-through}.chips .skipped{background:#E4EEF8;color:#1B568F}.chips [aria-current]{box-shadow:0 0 0 3px var(--g)}
+.bar{height:10px;background:#E6ECE7;border-radius:9px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--g)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{font-size:13px;color:var(--s)}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav button{border:0;flex:1;max-width:180px;color:var(--s);font-weight:400}nav button[aria-current]{color:var(--g);font-weight:700}
+button.key.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));box-shadow:0 0 0 6px #fff}.band{border-left:10px solid var(--b)}.name{display:inline-block;background:var(--b);color:#fff;border-radius:10px;padding:2px 14px}
+.big{font-size:34px;font-weight:700;line-height:1.2}
+
+.grid{display:grid;gap:6px;margin:8px 0}.grid div{border:1px solid var(--line);border-radius:10px;padding:6px 2px;text-align:center;font-size:22px;font-weight:700;line-height:1.3;min-width:0}.grid small{display:block;font-size:11px;font-weight:400;color:var(--s)}.grid .bad{border:2px solid #9E2219}.grid .now{box-shadow:0 0 0 3px var(--g)}
+.st{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.step{display:grid;grid-template-columns:1fr 52px 64px 52px;gap:6px;align-items:center;margin-bottom:8px}.step input{text-align:center;font-size:20px;font-weight:700;padding:8px 2px}.step input.bad{border:2px solid #9E2219}.step button{padding:0;font-size:22px}.step label{margin:0;line-height:1.35}
+textarea{width:100%;min-height:110px;border:1px solid var(--in);border-radius:12px;padding:8px;font:13px/1.4 monospace}
+.list button{width:100%;text-align:left;margin-bottom:6px;font-weight:400;color:var(--t)}.list .done{background:#E2F0E6}.list .flag{background:#FFF1D6}.list .skipped{background:#E4EEF8}.list .sheet{background:#ECEFEC;color:#4F5E55}
+</style>
+</head>
+<body>
+<header><div><span class="mark" aria-hidden="true">苺</span><h1>A区 開花調査<small id="hd"></small></h1></div></header>
+<main id="app" aria-live="polite"></main>
+<nav id="nav" aria-label="メニュー"></nav>
+<script>/* A区 開花調査（v4の週タブ用）：読み取り・点検・書き出し（画面から独立。通信しない） */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.FlowerCore = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* 週タブの列。A1からの並びがこのとおりのときだけ読む（貼り戻す場所がずれないように） */
+  const HEAD = ['株番号', '札', '訪問日', '株の場所', '前回', '状態', '咲いている花', '咲いた花累計', '摘花累計', '着果累計', '青い果実', '色づいた果実', '落果累計', '腐敗・病害累計', '奇形で除いた累計', '取り残し・その他累計', 'メモ', '収穫累計', 'チェック', '株ID', '記入番号'];
+  const STATES = ['つぼみ', '咲いている', '咲き終わり', '収穫が終わった'];
+  const TODAY = ['open', 'green', 'colored'];
+  const ADDS = ['flowers', 'thin', 'set', 'drop', 'rot', 'mal', 'other'];
+  const LOST = ['drop', 'rot', 'mal', 'other'];
+  const COL = { open: 6, flowers: 7, thin: 8, set: 9, green: 10, colored: 11, drop: 12, rot: 13, mal: 14, other: 15 };
+  const LABEL = { state: '状態', open: '花', green: '青', colored: '色', flowers: '開花', thin: '摘花', set: '着果', drop: '落果', rot: '腐敗', mal: '奇形', other: 'その他' };
+  const LONG = { open: '今日咲いている花', green: '青い果実', colored: '色づいた果実', flowers: '新しく咲いた花', thin: '摘花', set: '新しい着果', drop: '落果', rot: '腐敗・病害', mal: '奇形で除いた', other: '取り残し・その他' };
+  const TAG_RE = /^(主\d+|腋\d+-\d+|不\d+|T\d+)$/;
+
+  const isDate = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return false; const t = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return t.toISOString().slice(0, 10) === s; };
+  const count = v => { // 空欄は null、0以上の整数でなければ NaN
+    const s = String(v ?? '').normalize('NFKC').trim();
+    return s === '' ? null : /^\d{1,3}(\.0+)?$/.test(s) ? Number(s) : NaN;
+  };
+  const normTag = v => String(v ?? '').normalize('NFKC').replace(/[ー−－]/g, '-').replace(/\s+/g, '');
+  const emptyState = () => ({ version: 1, rows: [], entries: {} });
+
+  /* 表計算からコピーした文字（タブ区切り。改行入りのマスは "" で囲まれる） */
+  function parseTsv(text) {
+    const s = String(text).replace(/\r\n?/g, '\n'), out = [[]]; let i = 0;
+    while (i < s.length) {
+      let cell = '';
+      if (s[i] === '"') {
+        for (i++; i < s.length; i++) { if (s[i] !== '"') cell += s[i]; else if (s[i + 1] === '"') { cell += '"'; i++; } else { i++; break; } }
+      }
+      while (i < s.length && s[i] !== '\t' && s[i] !== '\n') cell += s[i++];
+      out[out.length - 1].push(cell);
+      if (i < s.length && s[i] === '\n') out.push([]);
+      else if (i < s.length && i === s.length - 1) out[out.length - 1].push(''); // 行末のタブ
+      i++;
+    }
+    return out;
+  }
+
+  /* 週タブ全体の貼り付けを、調査の並びにする。少しでも形が違えば読まない */
+  function importSheet(text) {
+    const t = parseTsv(text), head = (t[0] || []).map(h => h.normalize('NFKC').replace(/\s+/g, '')), fail = m => { throw new Error(m); };
+    const want = HEAD.map(h => h.normalize('NFKC'));
+    if (!want.every((h, i) => (head[i] || '').startsWith(h))) fail('読めません：週のタブの左上（A1）から右端まで、見出しの行も入れてコピーしてください');
+    const rows = [], seen = new Set();
+    t.slice(1).forEach((r, i) => {
+      while (r.length < HEAD.length) r.push('');
+      if (r.every(c => c.trim() === '')) return;
+      const line = i + 2;
+      if (count(r[20]) !== i + 1) fail(`読めません：${line}行目の記入番号がつながっていません。並べ替えや絞り込みを外してからコピーしてください`);
+      if (r[0].trim() === '') { if (r.slice(1, 3).concat(r.slice(5, 17)).some(c => c.trim() !== '')) fail(`読めません：${line}行目に株番号がありません`); return; }
+      const no = count(r[0]), tag = normTag(r[1]);
+      if (!no || !tag) fail(`読めません：${line}行目の株番号か札が正しくありません`);
+      if (rows.length !== i) fail(`読めません：${line}行目の前に空いた行があります`);
+      if (seen.has(no + '|' + tag)) fail(`読めません：${no}番の${tag}が2行あります`);
+      seen.add(no + '|' + tag);
+      const base = {}; for (const k of [...ADDS, 'colored']) { base[k] = count(r[COL[k]]); if (Number.isNaN(base[k])) fail(`読めません：${line}行目の${LONG[k]}が数ではありません`); base[k] ??= 0; }
+      const place = r[3].split('\n'), p = /^\s*(\d+\/\d+)\s*(\S*)/.exec(r[4]), alias = /=(.+)$/.exec((place[1] || '').trim());
+      rows.push({ id: no + '|' + tag, no, tag, alias: alias ? alias[1] : '', place: place[0].trim().replace(/^\d+\s*/, ''), line, orig: r.slice(0, 17).map(c => c.trim()), base,
+        prev: { date: p ? p[1] : '', state: p && STATES.includes(p[2]) ? p[2] : '', text: r[4].replace(/\n/g, ' ').trim() },
+        filled: [5, 6, 10].some(c => r[c].trim() !== '') }); // シートにもう書いてある行は、この画面では触らない
+    });
+    if (!rows.length) fail('読めません：花房の行がありません');
+    return { ...emptyState(), rows };
+  }
+  function addRow(state, no, tagText) { // 新しい花房：並びの最後（シートの空いた行）に足す
+    const n = count(no), tag = normTag(tagText), fail = m => { throw new Error(m); }, plant = state.rows.find(r => r.no === n);
+    if (!n || n > 60) fail('株番号は1〜60で入れてください');
+    if (!TAG_RE.test(tag)) fail('札は「主2」「腋1-1」「不1」の形で入れてください');
+    if (state.rows.some(r => r.no === n && (r.tag === tag || r.alias === tag))) fail(`${n}番の${tag}はもうあります`);
+    const base = Object.fromEntries([...ADDS, 'colored'].map(k => [k, 0]));
+    return { id: n + '|' + tag, no: n, tag, alias: '', place: plant ? plant.place : '', line: Math.max(...state.rows.map(r => r.line)) + 1, orig: [String(n), tag, ...Array(15).fill('')], base, prev: { date: '', state: '', text: '新しい花房' }, filled: false, isNew: true };
+  }
+
+  /* ---------- 1花房の値 ----------
+   * d：{state, open, green, colored, add:{…}, memo}。状態から決まる0だけを補い、それ以外の空欄は埋めない */
+  const emptyDraft = () => ({ state: '', open: '', green: '', colored: '', add: {}, memo: '' });
+  function resolve(row, d) {
+    const v = { state: d.state || (count(d.open) > 0 ? '咲いている' : ''), memo: (d.memo || '').trim() };
+    for (const k of TODAY) v[k] = count(d[k]);
+    if (v.state === 'つぼみ' || v.state === '収穫が終わった') for (const k of TODAY) v[k] ??= 0;
+    if (v.state === '咲き終わり') v.open ??= 0;
+    if (row.base.colored === 0) v.colored ??= 0; // 前回0で、何も言わなければシートの0のまま
+    for (const k of ADDS) { const a = String(d.add[k] ?? ''); v[k] = a === '' ? row.base[k] : /^-?\d{1,3}$/.test(a) ? row.base[k] + Number(a) : NaN; }
+    return v;
+  }
+  const sum = (v, ks) => ks.reduce((a, k) => a + v[k], 0);
+  function check(row, d) {
+    const v = resolve(row, d), out = [], err = (field, msg) => out.push({ level: 'error', code: 'need_' + field, field, msg }), warn = (code, field, msg) => out.push({ level: 'warn', code, field, msg });
+    if (!v.state) err('state', '状態がまだです（つぼみ・咲いている・咲き終わり・収穫が終わった）');
+    for (const k of TODAY) {
+      if (v[k] === null) err(k, `${LONG[k]}の数がまだです${k === 'colored' ? `（前回${row.base.colored}）` : ''}`);
+      else if (Number.isNaN(v[k])) err(k, `${LONG[k]}は0以上の整数で入れてください`);
+    }
+    for (const k of ADDS) if (Number.isNaN(v[k]) || v[k] < 0) err(k, `${LONG[k]}の数が正しくありません`);
+    if (out.length) return out;
+    const on = v.green + v.colored, lost = sum(v, LOST), b = row.base;
+    for (const k of TODAY) if (v[k] > 30) warn('big_' + k, k, `${LONG[k]}が${v[k]}です。多すぎないか確かめてください`);
+    for (const k of ADDS) {
+      if (v[k] - b[k] > 30) warn('big_' + k, k, `${LONG[k]}が${v[k] - b[k]}増えています。多すぎないか確かめてください`);
+      if (v[k] < b[k]) warn('less_' + k, k, `${LABEL[k]}の累計が前回の${b[k]}より減ります`);
+    }
+    if (v.state === 'つぼみ' && (v.open + on > 0 || v.flowers > 0)) warn('bud', 'state', 'つぼみなのに、咲いた花か果実の記録があります');
+    if (v.state === '咲いている' && v.open === 0) warn('no_open', 'open', '「咲いている」なのに、今日咲いている花が0です');
+    if (v.state === '咲き終わり' && v.open > 0) warn('still_open', 'open', `「咲き終わり」なのに、今日咲いている花が${v.open}です`);
+    if (v.state === '収穫が終わった' && v.open + on > 0) warn('not_done', 'state', '「収穫が終わった」のに、花か果実があります');
+    if (on + lost > v.set) warn('set_short', 'set', `着果の累計${v.set}より、付いている果実と失った果実の合計${on + lost}が多いです。新しい着果は${on + lost - b.set}ではありませんか`);
+    // 咲いた花は「今咲いている・着果・（着果せず消えた）」のどれか。前回からの食い違いは繰り返し言わない
+    if (v.open + v.set - v.flowers > Math.max(0, b.set - b.flowers)) warn('flowers_short', 'flowers', `咲いた花の累計${v.flowers}より、咲いている花と着果の合計${v.open + v.set}が多いです。新しく咲いた花は${v.open + v.set - b.flowers}以上ではありませんか`);
+    // 色づいて無くなった分は収穫とみなせる。青い果実が、落果も収穫もないまま大きく減るのは数え落としのおそれ
+    const gone = v.set - on - lost, before = /青(\d+)/.exec(row.prev.text), prevGone = before ? b.set - Number(before[1]) - b.colored - sum(b, LOST) : null;
+    if (prevGone !== null && gone - Math.max(0, prevGone) > b.colored + 5) warn('vanished', 'green', `前回から果実が${gone - Math.max(0, prevGone)}個無くなった計算です。収穫でなければ、数え落としか落果を確かめてください`);
+    return out;
+  }
+  const harvest = v => v.set - v.green - v.colored - sum(v, LOST);
+
+  /* ---------- 声 ---------- 1文ごとに判断し、一部でも怪しければその文では何も入れない */
+  const WORDS = {
+    open: ['今日咲いている花', '咲いている花', '咲いてる花', '花', '鼻', 'はな', 'ハナ'],
+    green: ['青い果実', '青い実', '青果', '青い', '青', 'あお', 'アオ'],
+    colored: ['色づいた果実', '色付いた果実', '色づいた', '色付いた', '色づき', '色付き', '色', 'いろ', 'イロ'],
+    flowers: ['新しく咲いた花', '新しい花', '増えた花', '咲いた花', '開花', '開化', '階下', 'かいか'],
+    thin: ['摘んだ花', '摘花', '摘果', '滴下', 'てきか'], set: ['新しい着果', '着果', '着花', '着火', '着荷', 'ちゃっか'],
+    drop: ['落果', '落下', 'らっか'], rot: ['腐敗', '病害', '病気'], mal: ['奇形'], other: ['取り残し', '取残し', 'その他'],
+  };
+  const STATE_WORDS = {
+    'つぼみ': ['つぼみ', '蕾', 'ツボミ'], '咲いている': ['咲いています', '咲いている', '咲いてる'],
+    '咲き終わり': ['咲き終わりました', '咲き終わった', '咲き終わり', '咲終わり', '先終わり'],
+    '収穫が終わった': ['収穫が終わりました', '収穫が終わった', '収穫終わった', '収穫が終わり', '収穫終わり', '収穫終了'],
+  };
+  const DICT = [...Object.entries(WORDS).flatMap(([f, ws]) => ws.map(w => [w, { f }])), ...Object.entries(STATE_WORDS).flatMap(([s, ws]) => ws.map(w => [w, { s }]))].sort((a, b) => b[0].length - a[0].length);
+  const KANA = { ゼロ: 0, ぜろ: 0, 零: 0, れい: 0, まる: 0, なし: 0, 無し: 0, 無: 0, ない: 0, いち: 1, に: 2, さん: 3, し: 4, よん: 4, ご: 5, ろく: 6, しち: 7, なな: 7, はち: 8, く: 9, きゅう: 9, じゅう: 10,
+    ひとつ: 1, ふたつ: 2, みっつ: 3, よっつ: 4, いつつ: 5, むっつ: 6, ななつ: 7, やっつ: 8, ここのつ: 9, とお: 10, いっこ: 1, にこ: 2, さんこ: 3, よんこ: 4, ごこ: 5, ろっこ: 6, ななこ: 7, はっこ: 8, きゅうこ: 9, じゅっこ: 10 };
+  const KANA_KEYS = Object.keys(KANA).sort((a, b) => b.length - a.length);
+  const COMMANDS = [['next', /^(次|つぎ|保存)(へ|です)?$/], ['ok', /^(このままで)?正しい(です)?$/], ['undo', /^(取り?消し|やり直し|やりなおし)(て|です)?$/], ['skip', /^(後で|あとで|飛ばす|とばす|飛ばして)$/]];
+  const FRUIT1 = { 収穫: '収穫', 不明: '不明', 落: '落', 落ちた: '落', 落果: '落', 摘: '摘', 摘んだ: '摘', 病: '病', 病気: '病', 奇: '奇', 奇形: '奇' };
+  function tokenize(s) {
+    const tokens = [], D = '〇一二三四五六七八九'; let unread = '';
+    s = s.replace(/([一二三四五六七八九]?)十([一二三四五六七八九]?)/g, (_, a, b) => ` ${(a ? D.indexOf(a) : 1) * 10 + (b ? D.indexOf(b) : 0)} `).replace(/[〇一二三四五六七八九]/g, c => ` ${D.indexOf(c)} `);
+    for (let i = 0; i < s.length;) {
+      const rest = s.slice(i), last = tokens[tokens.length - 1]; let m;
+      if ((m = /^\d+/.exec(rest))) { tokens.push({ v: Number(m[0]) }); i += m[0].length; continue; }
+      if ((m = /^\s+/.exec(rest)) || (m = /^(プラス|です)/.exec(rest)) || (last?.v !== undefined && (m = /^(個|こ|つ|輪|りん|本|と(?!お))/.exec(rest))) || (last?.f && (m = /^[はがを](?=\s|\d)/.exec(rest)))) { i += m[0].length; continue; }
+      const w = DICT.find(([k]) => rest.startsWith(k));
+      if (w) { tokens.push({ ...w[1] }); i += w[0].length; continue; }
+      const k = last?.f && KANA_KEYS.find(x => rest.startsWith(x) && /^(\s|$|個|つ)/.test(rest.slice(x.length))); // ひらがなの数は項目名のすぐ後だけ
+      if (k) { tokens.push({ v: KANA[k] }); i += k.length; continue; }
+      unread += rest[0]; i++;
+    }
+    return { tokens, unread };
+  }
+  /* st：{wait 数を待っている項目, last 直前に入れた項目} */
+  function voiceStep(st, text) {
+    const keep = { wait: st.wait || null, last: st.last || null, set: [], clear: null, cmd: null, memo1: null, msg: '', ignored: false };
+    let t = String(text).normalize('NFKC').replace(/[\s、。・,!?]+/g, ' ').trim(); const flat = t.replace(/ /g, '');
+    const cmd = COMMANDS.find(([, re]) => re.test(flat));
+    if (cmd) {
+      if (cmd[0] !== 'undo') return keep.wait && cmd[0] !== 'skip' ? { ...keep, msg: `${LABEL[keep.wait]}の数がまだです` } : { ...keep, cmd: cmd[0] };
+      return keep.wait ? { ...keep, wait: null, msg: '取り消しました' }
+        : keep.last ? { ...keep, clear: keep.last, wait: keep.last === 'state' ? null : keep.last, last: null, msg: `${LABEL[keep.last]}を、もう一度` } : { ...keep, msg: '取り消す値がありません' };
+    }
+    const one = /^(?:1|一|いち)番(?:果|花|か)(?:は|が)?(.*)$/.exec(flat);
+    if (one) {
+      const w = /^(10|[0-9]|[一二三四五六七八九十])割$/.exec(one[1]), n = w && (/\d/.test(w[1]) ? w[1] : String('一二三四五六七八九十'.indexOf(w[1]) + 1));
+      const what = n !== null && w ? n + '割' : FRUIT1[one[1]];
+      return what ? { ...keep, memo1: '1果 ' + what } : { ...keep, msg: '1番果は「1番果 3割」「1番果 収穫」のように言ってください' };
+    }
+    if (keep.wait && KANA[flat] !== undefined) t = String(KANA[flat]);
+    const { tokens, unread } = tokenize(t), hasNum = tokens.some(k => k.v !== undefined);
+    if (unread && !hasNum) { // 周りの話し声は聞き流す。ただし項目の名前で始まる文は、数を言ったはずなので知らせる
+      const named = DICT.find(([w, x]) => x.f && flat.startsWith(w));
+      return named ? { ...keep, msg: `「${t}」の数を読めません。${LABEL[named[1].f]}を、もう一度` } : { ...keep, ignored: true };
+    }
+    if (!tokens.length) return { ...keep, ignored: true };
+    if (unread) return { ...keep, msg: `「${t}」を読めません。もう一度` };
+    if (!keep.wait && tokens[0].v !== undefined) { // 名前のない数：直前の数が割れて届いたおそれ（12→1と2）。直前の値も信用しない
+      if (keep.last && keep.last !== 'state' && tokens.every(k => k.v !== undefined)) return { ...keep, clear: keep.last, wait: keep.last, last: null, msg: `数が2つ聞こえました。${LABEL[keep.last]}の数を、もう一度` };
+      return { ...keep, msg: '先に項目の名前を言ってください' };
+    }
+    let wait = keep.wait, last = keep.last; const set = [], bad = { ...keep, msg: '項目の名前と数の組が合いません。もう一度' };
+    for (const k of tokens) {
+      if (k.s) { if ((wait && (set.length || keep.wait !== wait)) || set.some(x => x.f === 'state')) return bad; wait = null; set.push({ f: 'state', v: k.s }); last = 'state'; continue; }
+      if (k.f) { if (wait && (set.length || keep.wait !== wait)) return bad; wait = k.f; continue; }
+      if (!wait) return bad;
+      if (set.some(x => x.f === wait)) return { ...keep, msg: `${LABEL[wait]}が2回入っています。もう一度` };
+      set.push({ f: wait, v: k.v }); last = wait; wait = null;
+    }
+    return { ...keep, wait, last, set };
+  }
+  const addMemo1 = (memo, m1) => [...(memo || '').split('、').filter(x => x.trim() && !/^1果 /.test(x.trim())), m1].join('、');
+
+  /* ---------- 進み具合と書き出し ---------- */
+  const statusOf = (state, r) => { const e = state.entries[r.id]; return r.filled ? 'sheet' : !e ? 'todo' : e.skipped ? 'skipped' : e.confirmed.length ? 'flag' : 'done'; };
+  function toCells(state) { // シートの A〜Q にあたる値。見ていない行は、コピーした時のまま
+    return state.rows.map(r => {
+      const e = state.entries[r.id], c = r.orig.slice(); if (r.filled || !e || e.skipped) return c;
+      c[2] = e.date.replace(/-/g, '/'); c[5] = e.v.state; for (const [k, i] of Object.entries(COL)) c[i] = String(e.v[k]);
+      c[16] = [r.orig[16], e.v.memo].filter(Boolean).join('、'); return c;
+    });
+  }
+  const cell = s => (/[\t\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const tsv = rows => rows.map(r => r.map(cell).join('\t')).join('\n');
+  function outputs(state) {
+    const c = toCells(state), news = state.rows.filter(r => r.isNew);
+    return { last: state.rows.length + 1, dates: tsv(c.map(r => [r[2]])), main: tsv(c.map(r => r.slice(5, 17))), newFrom: news.length ? news[0].line : 0, newRows: tsv(news.map(r => [String(r.no), r.tag])), news: news.map(r => `${r.no}番 ${r.tag}`) };
+  }
+  function toCsv(state) {
+    const q = s => { const t = String(s ?? ''); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const c = toCells(state), head = ['シートの行', ...HEAD.slice(0, 17), '確かめて保存'];
+    return '﻿' + [head, ...state.rows.map((r, i) => [r.line, ...c[i], (state.entries[r.id]?.confirmed || []).join(' ')])].map(r => r.map(q).join(',')).join('\r\n');
+  }
+  function validateState(s) {
+    const bad = m => { throw new Error('読み込めません：' + m); };
+    if (!s || s.version !== 1 || !Array.isArray(s.rows) || typeof s.entries !== 'object' || !s.entries) bad('ファイルの形が違います');
+    const ids = new Set();
+    s.rows.forEach((r, i) => {
+      if (!r || r.id !== r.no + '|' + r.tag || ids.has(r.id) || r.line !== i + 2 || !Array.isArray(r.orig) || r.orig.length !== 17 || !r.prev || !r.base || ![...ADDS, 'colored'].every(k => Number.isInteger(r.base[k]))) bad('花房の並びが壊れています');
+      ids.add(r.id);
+    });
+    for (const [id, e] of Object.entries(s.entries)) {
+      if (!ids.has(id) || !e || !isDate(e.date)) bad('記録が壊れています');
+      if (!e.skipped && !(e.v && STATES.includes(e.v.state) && Object.keys(COL).every(k => Number.isInteger(e.v[k]) && e.v[k] >= 0) && e.d && Array.isArray(e.confirmed))) bad('記録が壊れています');
+    }
+    return s;
+  }
+  return { HEAD, STATES, TODAY, ADDS, LABEL, LONG, COL, count, isDate, parseTsv, importSheet, addRow, emptyState, emptyDraft, resolve, check, harvest, voiceStep, addMemo1, statusOf, toCells, outputs, toCsv, validateState };
+});
+</script>
+<script>'use strict';
+const C = FlowerCore, KEY = 'flowering-survey-v1', PREV = KEY + '-before', $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+let lastRaw = null, state = C.emptyState(), saveError = '', warnText = '', note = '', view = 'home', cur = null, date = today();
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); lastRaw = raw; if (raw) state = C.validateState(JSON.parse(raw)); localStorage.setItem(KEY + '-try', '1'); }
+  catch (e) { saveError = raw ? '前の記録を読めませんでした。上書きを防ぐため、保存を止めています。' : 'この開き方では記録を保存できません。この画面は使わず、いつものシートに入れてください。'; }
+}
+const blocked = () => saveError.startsWith('前の記録');
+function save(next) { // 端末に保存できたときだけ true。できなければ画面の記録も進めない
+  if (blocked()) return false;
+  try {
+    if (localStorage.getItem(KEY) !== lastRaw) {
+      load(); view = 'home'; cur = null; note = '';
+      if (!saveError) warnText = '別の画面で記録が変わっていたので、今の操作は保存せずに読み直しました。もう一度入れてください。';
+      return false;
+    }
+    const raw = JSON.stringify(next); localStorage.setItem(KEY, raw); lastRaw = raw; saveError = ''; state = next; return true;
+  } catch (e) { saveError = 'この端末に保存できませんでした。今の花房は保存されていません。「データ」からバックアップを保存してください。'; return false; }
+}
+let ui = { mode: 'voice', read: true, micOk: false };
+try { const u = JSON.parse(localStorage.getItem(KEY + '-ui')); if (u) ui = { mode: u.mode === 'hand' ? 'hand' : 'voice', read: u.read !== false, micOk: u.micOk === true }; } catch (e) { /* 既定のまま */ }
+const saveUi = () => { try { localStorage.setItem(KEY + '-ui', JSON.stringify(ui)); } catch (e) { /* 次に開くと既定に戻るだけ */ } };
+/* 読み上げは端末の中の日本語音声だけを使う（通信する音声は選ばない） */
+const synth = globalThis.speechSynthesis;
+const voiceJa = () => (synth ? synth.getVoices().find(v => v.localService && /^ja/i.test(v.lang)) : null);
+if (synth) { synth.getVoices(); synth.onvoiceschanged = () => { const e = document.querySelector('#novoice'); if (e && voiceJa()) e.textContent = ''; }; }
+function say(text, done) {
+  const v = ui.read && voiceJa(); if (!v) { navigator.vibrate?.(60); done?.(); return; }
+  synth.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = 'ja-JP'; u.rate = 1.2;
+  if (done) { let once = false; const f = () => { if (!once) { once = true; done(); } }; u.onend = u.onerror = f; setTimeout(f, 3000 + text.length * 300); }
+  synth.speak(u);
+}
+const copy = () => JSON.parse(JSON.stringify(state));
+const rowOf = id => state.rows.find(r => r.id === id);
+const title = r => `${r.no}番　${r.tag}${r.alias && r.alias !== r.tag ? `（${r.alias}）` : ''}`;
+const yomi = r => `${r.no}番、${(r.alias && r.alias !== '不明' ? r.alias : r.tag).replace('主', 'しゅ').replace('腋', 'えき').replace('不', 'ふめい').replace('T', 'ティー').replace('-', 'の')}`;
+const todo = () => state.rows.filter(r => C.statusOf(state, r) === 'todo');
+/* 入力途中の値。画面が消えても、次に開いたときに戻せるように、変わるたびに端末へ残す */
+const DRAFT = KEY + '-draft';
+const keepDraft = () => { try { if (dirty()) localStorage.setItem(DRAFT, JSON.stringify({ id: cur.id, d: cur.d })); else if (view === 'entry') dropDraft(); } catch (e) { /* 保存のときに知らせる */ } };
+const dropDraft = () => { try { localStorage.removeItem(DRAFT); } catch (e) { /* 次に上書きされる */ } };
+function getDraft() {
+  try {
+    const x = JSON.parse(localStorage.getItem(DRAFT)), r = x && rowOf(x.id), s = v => typeof v === 'string';
+    return r && !r.filled && [x.d.state, x.d.open, x.d.green, x.d.colored, x.d.memo, ...Object.values(x.d.add)].every(s) ? x : null;
+  } catch (e) { return null; }
+}
+const md = s => s.slice(5).replace('-', '/');
+
+const go = v => { view = v; note = ''; render(); scrollTo(0, 0); };
+function render() {
+  if (view !== 'entry') micStop();
+  keepDraft();
+  $('#hd').textContent = '試作・シートには自動で入りません';
+  $('#nav').innerHTML = [['home', '調査'], ['out', 'シートへ戻す'], ['data', 'データ']].map(([v, t]) => `<button data-a="go" data-v="${v}" ${view === v || (v === 'home' && ['entry', 'load', 'add'].includes(view)) ? 'aria-current="page"' : ''}>${t}</button>`).join('');
+  $('#app').innerHTML = (saveError ? `<div class="issue bad-t" role="alert">${esc(saveError)}</div>` : '') + (warnText ? `<div class="issue warn" role="alert">${esc(warnText)}</div>` : '') + (note ? `<div class="issue ok" role="status">${esc(note)}</div>` : '') + VIEWS[view]();
+  warnText = '';
+  if (mic.on && !mic.rec && !mic.talk) { clearTimeout(mic.timer); mic.timer = setTimeout(micHear, 150); }
+}
+function alertBox(msg) { document.querySelector('#alert')?.remove(); $('#app').insertAdjacentHTML('afterbegin', `<div id="alert" class="issue bad-t" role="alert">${esc(msg)}</div>`); scrollTo(0, 0); }
+
+const MARK = { done: '済', flag: '確かめた', skipped: 'あとで', sheet: 'シート記入済', todo: '' };
+const VIEWS = {
+  home() {
+    if (!state.rows.length) return '<h2>調査</h2><section class="card"><p>はじめに、v4のシートの週のタブを読み込みます。</p><button class="key" data-a="go" data-v="load" style="margin-bottom:10px">週のタブを読み込む</button><button data-a="sample">見本で試す（作りものの値）</button></section>';
+    const left = todo().length, n = state.rows.length;
+    return `<h2>調査</h2><section class="card">${state.sample ? '<span class="tag warn">見本：作りものの値</span>' : ''}<div><span class="big">${n - left}</span> / ${n} 花房</div><div class="bar"><i style="width:${(n - left) / n * 100}%"></i></div>
+      <div class="field"><label for="date">調査日</label><input type="date" id="date" value="${esc(date)}" max="${today()}"></div>
+      ${getDraft() ? '<div class="issue info">入力の途中の花房があります。続きから始めると、その値を戻します。</div>' : ''}${left || getDraft() ? '<button class="key" data-a="start">続きから始める</button>' : '<div class="issue ok">全部の花房を回りました。「シートへ戻す」へ進んでください。</div>'}</section>
+      <section class="card"><h3>花房を選ぶ</h3><div class="list">${list()}</div></section>
+      <section class="card"><button data-a="go" data-v="load">別の週のタブを読み込む</button></section>`;
+  },
+  load() {
+    return `<h2>週のタブを読み込む</h2><section class="card"><ol style="padding-left:22px;margin-top:0"><li>v4のシートで、いちばん新しい「週_」のタブを開く</li><li>左上の角（Aの左、1の上）を押して全部を選び、コピーする</li><li>下の欄を長押しして貼り付ける</li></ol>
+      <label for="paste">貼り付ける欄</label><textarea id="paste" spellcheck="false" autocomplete="off"></textarea>
+      ${cur && cur.arm === 'load' ? `<div class="issue warn" style="margin-top:8px">今の記録${Object.keys(state.entries).length}件と入れ替わります。よければもう一度押してください。</div>` : ''}
+      <button class="key" data-a="load" style="margin-top:10px">読み込む</button><p class="sub">貼り付けた内容は、この端末の中だけに残ります。</p></section>`;
+  },
+  add() {
+    return `<h2>新しい花房を足す</h2><section class="card"><div class="field"><label for="an">株番号</label><input id="an" inputmode="numeric" value="${cur && cur.id ? rowOf(cur.id).no : ''}"></div>
+      <div class="field"><label for="at">札</label><input id="at" list="tags" autocomplete="off" placeholder="主2、腋1-1、不1"><datalist id="tags">${['主1', '主2', '主3', '腋1-1', '腋1-2', '腋2-1', '不1'].map(t => `<option value="${t}">`).join('')}</datalist></div>
+      <button class="key" data-a="addrow">足して入力する</button></section>`;
+  },
+  entry() {
+    const r = rowOf(cur.id), d = cur.d, v = C.resolve(r, d), all = state.rows.length, left = todo().length, canForce = cur.shown && cur.issues.length && cur.issues.every(i => i.level === 'warn');
+    return `<div class="sub">${all - left} / ${all} 花房　調査日 ${esc(md(date))}</div><div class="bar"><i style="width:${(all - left) / all * 100}%"></i></div>
+      <section class="card"><div class="big">${esc(title(r))}</div><div>${esc(r.place)}</div><p class="sub" style="margin:4px 0 10px">前回　${esc(r.prev.text || '初回')}</p>${state.entries[r.id] ? '<span class="tag info">入力済みを直す</span>' : ''}${state.sample ? '<span class="tag warn">見本</span>' : ''}
+        <div class="row" style="margin:8px 0 12px"><button class="grow" data-a="mode" data-v="voice" aria-pressed="${ui.mode === 'voice'}">声で入れる</button><button class="grow" data-a="mode" data-v="hand" aria-pressed="${ui.mode === 'hand'}">手で入れる・直す</button></div>
+        ${ui.mode === 'voice' ? voiceBox(r, v) : hand(r, v)}
+        <div id="issues" role="alert">${cur.issues.map(i => `<div class="issue ${i.level === 'error' ? 'bad-t' : 'warn'}">${esc(i.msg)}</div>`).join('')}</div>
+        ${canForce ? '<button data-a="force" style="width:100%;margin-bottom:10px">確かめた。このままで正しい</button>' : ''}
+        <button class="key stick" data-a="save">保存して次の花房へ</button></section>
+      <section class="card"><div class="row"><button class="grow" data-a="skip">あとで見る</button><button class="grow" data-a="add">新しい花房を足す</button><button class="grow" data-a="go" data-v="home">一覧へ</button></div></section>`;
+  },
+  out() {
+    if (!state.rows.length) return '<h2>シートへ戻す</h2><section class="card">まだ読み込んでいません。</section>';
+    const o = C.outputs(state), left = todo().length, of = k => state.rows.filter(r => C.statusOf(state, r) === k), sk = of('skipped'), fl = of('flag'), done = Object.values(state.entries).filter(e => !e.skipped);
+    const secs = done.map(e => e.sec).filter(s => s > 0 && s <= 600).sort((a, b) => a - b), mid = secs.length ? secs[secs.length >> 1] : 0, no = o.newFrom ? ['①', '②', '③'] : ['', '①', '②'];
+    const box = (id, t, at, text) => `<section class="card"><h3>${t}</h3><p>シートの <b>${at}</b> のマスを選んで貼り付け</p><button class="pri" data-a="copy" data-id="${id}">コピーする</button> <span id="c-${id}" class="sub"></span><textarea id="${id}" readonly style="margin-top:8px;min-height:64px">${esc(text)}</textarea></section>`;
+    return `<h2>シートへ戻す</h2>${state.sample ? '<div class="issue bad-t">見本の値です。本物のシートには貼らないでください。</div>' : ''}
+      ${left || sk.length ? `<div class="issue warn">まだ見ていない花房が${left + sk.length}あります${sk.length ? `（あとで：${esc(sk.map(title).join('、'))}）` : ''}。その行は、コピーした時のままで貼られます。</div>` : '<div class="issue ok">見ていない花房はありません。</div>'}
+      ${fl.length ? `<div class="issue warn">注意を確かめて保存した花房：${esc(fl.map(title).join('、'))}</div>` : ''}
+      ${done.some(e => e.date < '2026-12-17') ? '<div class="issue warn">調査日が12/17より前です。「説明」のタブの「■ 着果の数え方…を始めた日」の日付を、今回の調査日に直してください。直さないと、次の週との差が計算されません。</div>' : ''}
+      <div class="issue info">貼る前に、シートのコピーを1つ残してください。読み込んだ後でシートの行を足したり、並べ替えたり、書き込んだりしたときは貼らないでください。</div>
+      ${o.newFrom ? box('o-new', `${no[0]} 新しい花房`, 'A' + o.newFrom, o.newRows) + `<div class="issue info">「花房の一覧」のタブにも足してください：${esc(o.news.join('、'))}</div>` : ''}
+      ${box('o-date', `${no[1]} 訪問日`, 'C2', o.dates)}${box('o-main', `${no[2]} 状態からメモまで`, 'F2', o.main)}
+      <section class="card"><p>貼った後、${o.last}行目が <b>${esc(title(state.rows[state.rows.length - 1]))}</b> で、右隣の値がその花房のものなら、ずれていません。</p>${mid ? `<p class="sub">1花房にかかった時間（真ん中の値）：${mid}秒（${secs.length}花房）</p>` : ''}</section>`;
+  },
+  data() {
+    return `<h2>データ</h2><section class="card"><h3>書き出す</h3><p class="sub">記録はこの端末の中だけにあります。途中でもバックアップしてください。</p><div class="row"><button class="pri" data-a="backup">バックアップを保存</button><button data-a="csv">表（CSV）を保存</button></div></section>
+      <section class="card"><h3>バックアップから戻す</h3><input type="file" id="file" accept=".json,application/json" aria-label="バックアップのファイル">
+      ${cur && cur.restore ? `<div class="issue warn" style="margin-top:10px">花房${cur.restore.rows.length}・記録${Object.keys(cur.restore.entries).length}件に入れ替えます。<div style="margin-top:8px"><button data-a="restore">入れ替える</button></div></div>` : ''}${hasPrev() ? '<p><button data-a="undo">入れ替える前の記録に戻す</button></p>' : ''}</section>`;
+  },
+};
+const list = () => { let no = 0; return state.rows.map(r => { const s = C.statusOf(state, r), h = r.no !== no ? `<div class="sub" style="margin-top:8px">${r.no}番　${esc(r.place)}</div>` : ''; no = r.no; return `${h}<button data-a="pick" data-id="${esc(r.id)}" class="${s}"><b>${esc(title(r))}</b>　${MARK[s]}</button>`; }).join(''); };
+
+/* ---------- 手の入力 ---------- */
+const totalText = (r, v, f) => `前回まで${r.base[f]} → 累計${Number.isNaN(v[f]) ? '？' : v[f]}`;
+function hand(r, v) {
+  const d = cur.d, bad = f => (cur.issues.some(i => i.field === f) ? 'bad' : '');
+  const step = (f, val, sub) => { const t = C.LONG[f]; return `<div class="step"><label for="f-${f}">${t}<br><span class="prev" id="s-${f}">${sub}</span></label><button data-a="step" data-f="${f}" data-n="-1" aria-label="${t}を減らす">−</button><input id="f-${f}" data-f="${f}" class="${bad(f)}" inputmode="numeric" autocomplete="off" value="${esc(val)}"><button data-a="step" data-f="${f}" data-n="1" aria-label="${t}を増やす">＋</button></div>`; };
+  const add = f => step(f, d.add[f] ?? '', totalText(r, v, f));
+  return `<div class="st">${C.STATES.map(s => `<button data-a="state" data-v="${s}" aria-pressed="${v.state === s}">${s}</button>`).join('')}</div>
+    <h3>今日の数</h3>${step('open', d.open, '開いている花')}${step('green', d.green, '小さい果実も入れる')}${step('colored', d.colored, `前回${r.base.colored}`)}
+    <h3 style="margin-top:14px">前回から増えた数 <span class="prev">無ければ空欄</span></h3>${add('flowers')}${add('set')}${add('thin')}${add('drop')}
+    <details ${['rot', 'mal', 'other'].some(f => d.add[f]) ? 'open' : ''}><summary>腐敗・奇形・その他</summary>${add('rot')}${add('mal')}${add('other')}</details>
+    <div class="field" style="margin-top:12px"><label for="f-memo">メモ</label><input id="f-memo" data-f="memo" style="font-size:16px;font-weight:400" autocomplete="off" value="${esc(d.memo)}"></div>`;
+}
+/* ---------- 声の入力 ---------- */
+function voiceBox(r, v) {
+  const bad = f => (cur.issues.some(i => i.field === f) ? 'bad' : '') + (cur.wait === f ? ' now' : ''), show = x => (x === null ? '—' : Number.isNaN(x) ? '？' : x);
+  const t = f => `<div class="${bad(f)}"><small>${C.LABEL[f]}</small>${show(v[f])}</div>`;
+  const a = f => `<div class="${bad(f)}"><small>${C.LABEL[f]}</small>${cur.d.add[f] ? `＋${esc(cur.d.add[f])}` : '・'}<small>計${show(v[f])}</small></div>`;
+  const values = `<div class="grid" style="grid-template-columns:1.6fr 1fr 1fr 1fr"><div class="${bad('state')}"><small>状態</small><span style="font-size:${v.state.length > 5 ? 12 : 15}px">${esc(v.state || '—')}</span></div>${t('open')}${t('green')}${t('colored')}</div>
+    <div class="grid" style="grid-template-columns:repeat(4,1fr)">${a('flowers')}${a('set')}${a('thin')}${a('drop')}</div>
+    ${['rot', 'mal', 'other'].some(f => cur.d.add[f]) ? `<div class="grid" style="grid-template-columns:repeat(3,1fr)">${a('rot')}${a('mal')}${a('other')}</div>` : ''}${v.memo ? `<p class="sub">メモ：${esc(v.memo)}</p>` : ''}`;
+  return `${SR ? `<button data-a="mic" class="${mic.on ? '' : 'pri'}" style="width:100%;min-height:56px" aria-pressed="${mic.on}">${mic.on ? '■ 聞き取りを止める' : '● 聞き取りを始める'}</button>${values}
+    <div class="issue ${mic.on ? 'info' : 'none'}" style="margin-top:10px">${mic.on ? `<b>${cur.wait ? `${C.LABEL[cur.wait]}の数を待っています` : 'どうぞ。数えるたびに言ってください'}</b>` : '「花……2」「青……3」と、数えるたびに言います。間が空いても待ちます。最後に「次」で保存。'}${cur.last ? `<br>聞こえた言葉：${esc(cur.last)}` : ''}</div>` : '<div class="issue bad-t">このブラウザでは聞き取りを使えません。「手で入れる」を使ってください。</div>'}
+    ${cur.arm === 'mic' ? '<div class="issue warn" role="alert">聞き取りの間、周りの会話も含めて、声がブラウザの音声認識（ChromeではGoogle）に送られます。よければ、もう一度「聞き取りを始める」を押してください。この確認は初回だけです。</div>' : ''}
+    ${mic.err ? `<div class="issue bad-t" role="alert">${esc(mic.err)}</div>` : ''}${cur.smsg ? `<div class="issue warn" role="status">${esc(cur.smsg)}</div>` : ''}
+    <details class="sub" style="margin-bottom:12px"><summary>言い方</summary><b>今日の数</b>：花（咲いている花）・青・色<br><b>前回から増えた数</b>：開花・着果・摘花・落果・腐敗・奇形・その他（無ければ言わない）<br>「てきか」は、花を摘んだ数に入ります。実を摘んだときは入れず、メモに書いてください<br><b>状態</b>：つぼみ・咲き終わり・収穫終わり（花が1以上なら「咲いている」になる）<br><b>まとめて</b>：「花2 青3 着果1」でもよい<br><b>1番果</b>：「1番果 3割」「1番果 収穫」<br><b>操作</b>：次・正しい・取り消し・あとで</details>
+    <div class="row" style="margin-bottom:12px"><button data-a="read" aria-pressed="${ui.read}">読み上げ：${ui.read ? '入' : '切'}</button><span class="sub" id="novoice">${ui.read && !voiceJa() ? 'この端末では、通信なしの日本語音声が見つかりません（画面には出ます）' : ''}</span></div>${SR ? '<p class="sub">聞き取りの間、声はブラウザの音声認識（ChromeではGoogle）に送られます。使わないときは止めてください。</p>' : ''}`;
+}
+/* Chromeの音声認識は、黙っていると自分で止まるので、止めるまで何度でも聞き直す */
+const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+const mic = { on: false, rec: null, talk: false, err: '', quick: 0, timer: 0, lock: null };
+const MIC_ERR = { 'not-allowed': 'マイクが許可されていません。ブラウザの設定でマイクを許可してください', 'service-not-allowed': 'この開き方では音声認識を使えません。「手で入れる」を使ってください', 'audio-capture': 'マイクが見つかりません', network: '通信できず、音声を文字にできません', 'language-not-supported': '日本語の音声認識を使えません' };
+function micHear() {
+  clearTimeout(mic.timer);
+  if (!mic.on || mic.talk || mic.rec || view !== 'entry') return;
+  const rec = new SR(), from = cur.id, t0 = Date.now(); let used = false;
+  mic.rec = rec; rec.lang = 'ja-JP'; rec.continuous = false; rec.interimResults = false; rec.maxAlternatives = 1;
+  rec.onresult = ev => {
+    const r = ev.results[ev.results.length - 1];
+    if (used || mic.rec !== rec || !mic.on || !cur || cur.id !== from || !r.isFinal) return; // 花房を替えた後に届いた古い言葉は捨てる
+    used = true; mic.quick = 0; micText(r[0].transcript);
+  };
+  rec.onerror = ev => { if (mic.rec === rec && MIC_ERR[ev.error]) micFail(`${MIC_ERR[ev.error]}（${ev.error}）`); };
+  rec.onend = () => {
+    if (mic.rec !== rec) return;
+    mic.rec = null; mic.quick = used || Date.now() - t0 > 1000 ? 0 : mic.quick + 1;
+    if (mic.quick >= 5) return micFail('音声認識がすぐ止まってしまいます。「手で入れる」を使ってください（short）');
+    mic.timer = setTimeout(micHear, 150);
+  };
+  try { rec.start(); } catch (e) { mic.rec = null; micFail(`音声認識を始められません（${e.name}）`); }
+}
+function micDrop() { clearTimeout(mic.timer); const r = mic.rec; mic.rec = null; try { r?.abort(); } catch (e) { /* もう止まっている */ } }
+function micStop() { if (!mic.on) return; mic.on = false; mic.talk = false; micDrop(); mic.lock?.release?.(); mic.lock = null; }
+function micFail(msg) { micStop(); mic.err = msg; render(); say('聞き取りが止まりました。画面を見てください'); }
+let talkNo = 0; // 読み上げの間は聞かない。終わったら、また聞く
+function micSay(text) { micDrop(); mic.talk = true; const n = ++talkNo; say(text, () => { if (n !== talkNo) return; mic.talk = false; micHear(); }); }
+function micText(text) {
+  const s = C.voiceStep({ wait: cur.wait, last: cur.prev }, text), d = cur.d;
+  cur.last = text; if (s.ignored) return render();
+  cur.wait = s.wait; cur.prev = s.last; cur.smsg = s.msg; cur.arm = '';
+  const set = (f, v) => { if (f === 'state' || C.TODAY.includes(f)) d[f] = String(v); else d.add[f] = v === 0 || v === '' ? '' : String(v); };
+  if (s.clear) set(s.clear, '');
+  for (const x of s.set) set(x.f, x.v);
+  if (s.memo1) d.memo = C.addMemo1(d.memo, s.memo1);
+  if (s.cmd) {
+    const id = cur.id, place = rowOf(id).place;
+    if (s.cmd === 'skip') {
+      if (dirty() || (state.entries[id] && !state.entries[id].skipped)) { render(); return micSay('入れた値があるので、声では、あとでにできません。画面のボタンを使ってください'); }
+      putSkip();
+    } else submit(s.cmd === 'ok');
+    if (saveError || !cur) { micStop(); if (cur) render(); return say('保存できませんでした。聞き取りを止めました。画面を見てください'); }
+    if (view === 'home') return say('最後の花房まで終わりました');
+    if (view !== 'entry' || !mic.on) return;
+    const r = rowOf(cur.id);
+    return micSay(cur.id !== id ? `${s.cmd === 'skip' ? 'あとで見ます' : '保存しました'}。次は、${yomi(r)}${r.place !== place ? `。${r.place}` : ''}` : `保存していません。${cur.issues.map(i => i.msg).join('。')}。${cur.issues.every(i => i.level === 'warn') ? '合っていれば、正しい、と言ってください' : ''}`);
+  }
+  // 途中では、足りない欄や食い違いを責めない。「次」と言ったときにまとめて言う。見せていない注意があるので「正しい」もまだ効かない
+  const r = rowOf(cur.id), v = C.resolve(r, d), all = C.check(r, d), big = all.filter(i => i.code.startsWith('big_') && s.set.some(x => x.f === i.field));
+  cur.issues = big; cur.shown = ''; render();
+  const said = s.set.map(x => (x.f === 'state' ? x.v : C.TODAY.includes(x.f) ? `${C.LABEL[x.f]}${x.v}` : `${x.f === 'thin' ? '摘んだ花' : C.LABEL[x.f]}プラス${x.v}、累計${v[x.f]}`));
+  const out = [s.msg, ...said, s.memo1 || '', ...big.map(i => i.msg), (s.set.length || s.memo1) && !all.length ? 'そろいました' : ''].filter(Boolean).join('。');
+  if (out) micSay(out);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && mic.on) { micStop(); render(); } });
+
+/* ---------- 入力 ---------- */
+function openRow(id) {
+  const e = state.entries[id]; if (!cur || cur.id !== id) micDrop();
+  cur = { id, d: e && !e.skipped ? JSON.parse(JSON.stringify(e.d)) : C.emptyDraft(), issues: [], shown: '', arm: '', wait: null, prev: null, last: '', smsg: '', t0: e && !e.skipped ? null : Date.now() };
+  cur.clean = JSON.stringify(cur.d);
+  const x = getDraft(); if (x && x.id === id) { cur.d = x.d; cur.smsg = '入力の途中から戻しました。値を確かめてください'; }
+}
+const hasPrev = () => { try { return !!localStorage.getItem(PREV); } catch (e) { return false; } };
+const dirty = () => view === 'entry' && cur && JSON.stringify(cur.d) !== cur.clean;
+function leaving() {
+  if (!dirty() || cur.arm === 'leave') { if (view === 'entry') dropDraft(); return true; }
+  cur.arm = 'leave'; render(); alertBox('保存していない値があります。捨ててよければ、もう一度押してください。'); return false;
+}
+function nextRow() {
+  const i = state.rows.findIndex(r => r.id === cur.id), n = state.rows.slice(i + 1).concat(state.rows.slice(0, i)).find(r => C.statusOf(state, r) === 'todo');
+  if (n) { openRow(n.id); view = 'entry'; } else view = 'home';
+  render(); scrollTo(0, 0);
+}
+function put(id, e) { const n = copy(); n.entries[id] = e; if (save(n)) { dropDraft(); nextRow(); } else render(); }
+function putSkip() { put(cur.id, { date, skipped: true }); }
+function submit(force) { // 「正しい」は、画面に出した注意と値が変わっていないときだけ有効
+  const issues = C.check(rowOf(cur.id), cur.d), sig = JSON.stringify([cur.d, issues]), same = cur.shown === sig;
+  cur.issues = issues; cur.shown = sig;
+  if (issues.length && !(force && same && issues.every(i => i.level === 'warn'))) { cur.arm = ''; render(); $('#issues').scrollIntoView({ block: 'center' }); return; }
+  const old = state.entries[cur.id], first = cur.t0 !== null;
+  put(cur.id, { date: first ? date : old.date, d: cur.d, v: C.resolve(rowOf(cur.id), cur.d), confirmed: issues.map(i => i.code), sec: first ? Math.round((Date.now() - cur.t0) / 1000) : old.sec, by: ui.mode });
+}
+function download(name, text, type) {
+  const a = document.createElement('a'), u = URL.createObjectURL(new Blob([text], { type }));
+  a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+}
+function replaceAll(s, msg) { // 今の記録（読めなかったものも含む）を残してから入れ替える
+  let raw;
+  try { raw = localStorage.getItem(KEY); if (raw) localStorage.setItem(PREV, raw); } catch (e) { return alertBox('今の記録を残せないため、入れ替えませんでした。'); }
+  saveError = ''; lastRaw = raw; cur = null;
+  if (save(s)) { dropDraft(); go('home'); note = msg; } render();
+}
+function sampleText() { // 見本：すべて作りものの値
+  const row = (n, no, tag, al, pos, prev, b) => [no, tag, n === 1 ? today() : '', `"${String(no).padStart(2, '0')} 間口9 ガター1 手前 ${pos}株目\n${tag}${al ? '=' + al : ''}"`, `"${prev}"`, '', '', b[0], b[1], b[2], '', b[3], b[4], 0, 0, 0, '', '', '', 'MIHON', n].join('\t');
+  return [C.HEAD.join('\t'), row(1, 1, 'T1', '主1', 10, '12/10 咲き終わり\n花7 摘0 着6 青5 色1 失0', [7, 0, 6, 1, 0]), row(2, 1, '主2', '', 10, '12/10 咲いている\n花2 摘0 着0 青0 色0 失0', [2, 0, 0, 0, 0]), row(3, 2, 'T1', '主1', 40, '12/10 咲いている\n花5 摘0 着2 青2 色0 失0', [5, 0, 2, 0, 0]), row(4, 2, '腋1-1', '', 40, '12/10 つぼみ\n花0 摘0 着0 青0 色0 失0', [0, 0, 0, 0, 0]), row(5, 3, '主1', '', 70, '初回', [0, 0, 0, 0, 0])].join('\n');
+}
+const dateOk = () => { if (C.isDate(date) && date <= today()) return true; alertBox('調査日は今日までの日付にしてください。'); return false; };
+const touch = () => { cur.arm = ''; cur.shown = ''; cur.issues = []; };
+const ACT = {
+  go: d => { if (leaving()) { cur = null; go(d.v); } },
+  sample: () => { const s = C.importSheet(sampleText()); s.sample = true; replaceAll(s, '見本を読み込みました。'); },
+  load() {
+    let s; const text = $('#paste').value;
+    try { s = C.importSheet(text); } catch (e) { return alertBox(e.message); }
+    if (Object.keys(state.entries).length && !state.sample && cur?.arm !== 'load') { cur = { arm: 'load' }; render(); $('#paste').value = text; return; }
+    const f = s.rows.filter(r => r.filled).length;
+    replaceAll(s, `${s.rows.length}花房を読み込みました。${f ? `シートにもう値がある${f}行は「シート記入済」として、触りません。` : ''}`);
+  },
+  start: () => { if (!dateOk()) return; openRow(getDraft()?.id ?? todo()[0].id); go('entry'); },
+  pick(d) {
+    if (!dateOk() || !leaving()) return;
+    if (rowOf(d.id).filled) return alertBox('この行はシートにもう値があります。シートで直してください。');
+    openRow(d.id); go('entry');
+  },
+  add: () => { if (leaving()) go('add'); },
+  addrow() {
+    let r; try { r = C.addRow(state, $('#an').value, $('#at').value); } catch (e) { return alertBox(e.message); }
+    const n = copy(); n.rows.push(r); if (!save(n)) return render(); openRow(r.id); go('entry');
+  },
+  mic() {
+    if (mic.on) { micStop(); synth?.cancel(); return render(); }
+    if (!ui.micOk && cur.arm !== 'mic') { cur.arm = 'mic'; return render(); }
+    ui.micOk = true; saveUi(); cur.arm = '';
+    Object.assign(mic, { on: true, talk: false, err: '', quick: 0 }); cur.wait = null; cur.prev = null;
+    navigator.wakeLock?.request('screen').then(k => { if (mic.on) mic.lock = k; else k.release(); }, () => {}); // 待つ間に画面が消えないように
+    render(); micHear();
+  },
+  mode: d => { micStop(); ui.mode = d.v; saveUi(); render(); },
+  read: () => { ui.read = !ui.read; if (!ui.read && synth) synth.cancel(); saveUi(); render(); },
+  state: d => { cur.d.state = cur.d.state === d.v ? '' : d.v; touch(); render(); },
+  step(d) {
+    const t = C.TODAY.includes(d.f), was = Number(t ? cur.d[d.f] : cur.d.add[d.f]) || 0, n = was + Number(d.n);
+    if (t) cur.d[d.f] = String(Math.max(0, n)); else cur.d.add[d.f] = n === 0 ? '' : String(n); // 今日の数は、空欄で「−」を押すと0
+    touch(); render();
+  },
+  save: () => submit(false), force: () => submit(true),
+  skip() {
+    const e = state.entries[cur.id];
+    if ((dirty() || (e && !e.skipped)) && cur.arm !== 'skip') { cur.arm = 'skip'; render(); return alertBox('入れた値を消して「あとで」にします。よければ、もう一度押してください。'); }
+    putSkip();
+  },
+  async copy(d) {
+    const t = $('#' + d.id), tell = m => { $('#c-' + d.id).textContent = m; };
+    try { await navigator.clipboard.writeText(t.value); tell('コピーしました'); }
+    catch (e) { t.focus(); t.select(); tell(document.execCommand('copy') ? 'コピーしました' : '下の欄を長押しして、全部選んでコピーしてください'); }
+  },
+  backup: () => download(`開花調査_バックアップ_${today()}.json`, blocked() ? localStorage.getItem(KEY) : JSON.stringify(state), 'application/json'),
+  csv: () => download(`開花調査_${today()}.csv`, C.toCsv(state), 'text/csv;charset=utf-8'),
+  restore: () => replaceAll(cur.restore, '入れ替えました。'),
+  undo() { let s; try { s = C.validateState(JSON.parse(localStorage.getItem(PREV))); } catch (e) { return alertBox('入れ替える前の記録は読めない形でした。'); } replaceAll(s, '入れ替える前の記録に戻しました。もう一度押すと取り替わります。'); },
+};
+document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (b) ACT[b.dataset.a](b.dataset); });
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'date') { date = ev.target.value; return; }
+  const f = ev.target.dataset.f; if (!f || !cur || !cur.d) return;
+  const v = ev.target.value;
+  if (f === 'memo') cur.d.memo = v; else if (C.TODAY.includes(f)) cur.d[f] = v.normalize('NFKC').trim(); else { cur.d.add[f] = v.normalize('NFKC').trim(); const r = rowOf(cur.id); $('#s-' + f).textContent = totalText(r, C.resolve(r, cur.d), f); }
+  cur.shown = ''; cur.arm = ''; keepDraft();
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter' || !ev.target.dataset.f || ev.isComposing) return;
+  const a = [...document.querySelectorAll('input[data-f]')], n = a[a.indexOf(ev.target) + 1]; ev.preventDefault(); if (n) n.focus(); else ev.target.blur();
+});
+document.addEventListener('change', async ev => {
+  if (ev.target.id !== 'file' || !ev.target.files[0]) return;
+  try { const s = C.validateState(JSON.parse(await ev.target.files[0].text())); cur = { restore: s }; render(); }
+  catch (e) { cur = null; render(); alertBox(/^読み込めません/.test(e.message) ? e.message : '読み込めません：ファイルの形が違います'); }
+});
+load(); render();
+</script>
+</body>
+</html>

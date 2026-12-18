@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-F+hvRM7S4zTU1l0Al3MM1Fb/UZnn/iRBeBhri7z9D90=' 'sha256-fak4ehYliDjuoTpdrrYbkVPgVLsUp5ukveKPYqGYT7Y='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-YEjlHP9N/OplkC8cjTdHSaqJM8K0xBo/CDbtYXntQmo=' 'sha256-PiS7+xy/SzB0MSdVr0tCgtu83sXZu+SRWVfhYHKnbNk='; base-uri 'none'; form-action https://script.google.com https://script.googleusercontent.com https://accounts.google.com">
 <title>A区 開花調査（試作）</title>
 <style>
 :root{color-scheme:light;--g:#2E7D52;--gd:#246A44;--r:#C8323F;--bg:#F4F7F3;--line:#D9E2DB;--in:#C9D6CD;--t:#17241D;--s:#4F5E55}
@@ -45,6 +45,7 @@ button.key.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom))
 .step{display:grid;grid-template-columns:1fr 52px 64px 52px;gap:6px;align-items:center;margin-bottom:8px}.step input{text-align:center;font-size:20px;font-weight:700;padding:8px 2px}.step input.bad{border:2px solid #9E2219}.step button{padding:0;font-size:22px}.step label{margin:0;line-height:1.35}
 textarea{width:100%;min-height:110px;border:1px solid var(--in);border-radius:12px;padding:8px;font:13px/1.4 monospace}
 .list button{width:100%;text-align:left;margin-bottom:6px;font-weight:400;color:var(--t)}.list .done{background:#E2F0E6}.list .flag{background:#FFF1D6}.list .skipped{background:#E4EEF8}.list .sheet{background:#ECEFEC;color:#4F5E55}
+.hand{margin-bottom:14px}.hand summary{padding:12px 4px;font-weight:700;color:var(--g);cursor:pointer}#url{width:100%}
 </style>
 </head>
 <body>
@@ -188,10 +189,10 @@ textarea{width:100%;min-height:110px;border:1px solid var(--in);border-radius:12
   /* ---------- 声 ---------- 1文ごとに判断し、一部でも怪しければその文では何も入れない */
   const WORDS = {
     open: ['今日咲いている花', '咲いている花', '咲いてる花', '花', '鼻', 'はな', 'ハナ'],
-    green: ['青い果実', '青い実', '青果', '青い', '青', 'あお', 'アオ'],
+    green: ['青い果実', 'あおい果実', 'アオイ果実', '青い実', '青果', '青い', '青', 'あおい', 'アオイ', 'あお', 'アオ', '葵', '青井', '緑の実', '緑色', '緑', 'みどり', 'ミドリ', 'グリーン'],
     colored: ['色づいた果実', '色付いた果実', '色づいた', '色付いた', '色づき', '色付き', '色', 'いろ', 'イロ'],
     flowers: ['新しく咲いた花', '新しい花', '増えた花', '咲いた花', '開花', '開化', '階下', 'かいか'],
-    thin: ['摘んだ花', '摘花', '摘果', '滴下', 'てきか'], set: ['新しい着果', '着果', '着花', '着火', '着荷', 'ちゃっか'],
+    thin: ['摘んだ花', '摘花', '摘果', '滴下', 'てきか'], set: ['新しい着果', '着果', '着花', '着火', '着荷', '着化', '着可', '着家', '着貨', '着か', 'ちゃっか', 'チャッカ', '茶化', '結実', 'けつじつ'],
     drop: ['落果', '落下', 'らっか'], rot: ['腐敗', '病害', '病気'], mal: ['奇形'], other: ['取り残し', '取残し', 'その他'],
   };
   const STATE_WORDS = {
@@ -212,7 +213,7 @@ textarea{width:100%;min-height:110px;border:1px solid var(--in);border-radius:12
     for (let i = 0; i < s.length;) {
       const rest = s.slice(i), last = tokens[tokens.length - 1]; let m;
       if ((m = /^\d+/.exec(rest))) { tokens.push({ v: Number(m[0]) }); i += m[0].length; continue; }
-      if ((m = /^\s+/.exec(rest)) || (m = /^(プラス|です)/.exec(rest)) || (last?.v !== undefined && (m = /^(個|こ|つ|輪|りん|本|と(?!お))/.exec(rest))) || (last?.f && (m = /^[はがを](?=\s|\d)/.exec(rest)))) { i += m[0].length; continue; }
+      if ((m = /^\s+/.exec(rest)) || (m = /^(プラス|です|状態は?)/.exec(rest)) || (last?.v !== undefined && (m = /^(個|こ|つ|輪|りん|本|と(?!お))/.exec(rest))) || (last?.f && (m = /^[はがを](?=\s|\d)/.exec(rest)))) { i += m[0].length; continue; }
       const w = DICT.find(([k]) => rest.startsWith(k));
       if (w) { tokens.push({ ...w[1] }); i += w[0].length; continue; }
       const k = last?.f && KANA_KEYS.find(x => rest.startsWith(x) && /^(\s|$|個|つ)/.test(rest.slice(x.length))); // ひらがなの数は項目名のすぐ後だけ
@@ -223,23 +224,24 @@ textarea{width:100%;min-height:110px;border:1px solid var(--in);border-radius:12
   }
   /* st：{wait 数を待っている項目, last 直前に入れた項目} */
   function voiceStep(st, text) {
-    const keep = { wait: st.wait || null, last: st.last || null, set: [], clear: null, cmd: null, memo1: null, jump: null, msg: '', ignored: false };
+    const keep = { wait: st.wait || null, last: st.last || null, set: [], clear: null, cmd: null, memo1: null, memo: null, jump: null, msg: '', ignored: false };
     let t = String(text).normalize('NFKC').replace(/[\s、。・,!?]+/g, ' ').trim(); const flat = t.replace(/ /g, '');
     const cmd = COMMANDS.find(([, re]) => re.test(flat));
     if (cmd) {
       if (cmd[0] !== 'undo') return keep.wait ? { ...keep, msg: `${LABEL[keep.wait]}の数がまだです` } : { ...keep, cmd: cmd[0] };
       return keep.wait ? { ...keep, wait: null, msg: '取り消しました' }
-        : keep.last ? { ...keep, clear: keep.last, wait: NOT_NUM.includes(keep.last) ? null : keep.last, last: null, msg: keep.last === 'memo1' ? '1番果のメモを取り消しました' : `${LABEL[keep.last]}を、もう一度` } : { ...keep, msg: '取り消す値がありません' };
+        : keep.last ? { ...keep, clear: keep.last, wait: NOT_NUM.includes(keep.last) ? null : keep.last, last: null, msg: keep.last === 'memo1' ? '1番果のメモを取り消しました' : keep.last === 'memo' ? 'メモを取り消しました' : `${LABEL[keep.last]}を、もう一度` } : { ...keep, msg: '取り消す値がありません' };
     }
     const pending = { ...keep, msg: `${LABEL[keep.wait]}の数がまだです。要らなければ、取り消し、と言ってください` };
     if (/^(番|ばん)(の株|です|へ)?$/.test(flat) && (keep.wait || (keep.last && !NOT_NUM.includes(keep.last)))) { // 「12」「番」と割れて届いた：直前の数は株番号だったおそれ
       return keep.wait ? pending : { ...keep, clear: keep.last, wait: keep.last, last: null, msg: `番、と聞こえました。${LABEL[keep.last]}の数を、もう一度。要らなければ、取り消し` };
     }
+    const memo = /^(?:メモ|めも)(?:は|に)?\s*(.+)$/.exec(t);
+    if (memo) return { ...keep, memo: memo[1].trim(), last: 'memo' }; // 言ったまま書く。数を待っている項目はそのまま待つ
     const one = /^(?:1|一|いち)番(?:果|花|か)(?:は|が)?(.*)$/.exec(flat);
     if (one) {
       const w = /^(10|[0-9]|[一二三四五六七八九十])割$/.exec(one[1]), n = w && (/\d/.test(w[1]) ? w[1] : String('一二三四五六七八九十'.indexOf(w[1]) + 1));
       const what = n !== null && w ? n + '割' : FRUIT1[one[1]];
-      if (keep.wait) return pending;
       return what ? { ...keep, memo1: '1果 ' + what, last: 'memo1' } : { ...keep, msg: '1番果は「1番果 3割」「1番果 収穫」のように言ってください' };
     }
     /* 株を移る：「12番」「12番の主2」「次の株」。札は似た音の字で届くことがあるので直して読み、移った先を読み上げる */
@@ -265,7 +267,11 @@ textarea{width:100%;min-height:110px;border:1px solid var(--in);border-radius:12
       if (keep.last && !NOT_NUM.includes(keep.last) && tokens.every(k => k.v !== undefined)) return { ...keep, clear: keep.last, wait: keep.last, last: null, msg: `数が2つ聞こえました。${LABEL[keep.last]}の数を、もう一度` };
       return { ...keep, msg: '先に項目の名前を言ってください' };
     }
-    if (keep.wait && tokens[0].v === undefined && tokens[0].f !== keep.wait) return pending; // 数を待っている項目を、黙って抜かさない
+    if (keep.wait && tokens[0].v === undefined && tokens[0].f !== keep.wait) { // 別の項目を先に入れる。待っている項目は待ち続け、「次」で聞く
+      const r = voiceStep({ last: keep.last }, text); if (r.msg || r.ignored) return { ...r, wait: keep.wait, msg: r.msg };
+      if (r.wait && r.wait !== keep.wait) return { ...keep, msg: `${LABEL[keep.wait]}の数がまだです。${LABEL[r.wait]}は、数といっしょにもう一度` }; // 待つ項目を2つにしない（前の項目を黙って捨てない）
+      return { ...r, wait: keep.wait };
+    }
     let wait = keep.wait, last = keep.last; const set = [], bad = { ...keep, msg: '項目の名前と数の組が合いません。もう一度' };
     for (const k of tokens) {
       if (k.s) { if ((wait && (set.length || keep.wait !== wait)) || set.some(x => x.f === 'state')) return bad; wait = null; set.push({ f: 'state', v: k.s }); last = 'state'; continue; }
@@ -276,7 +282,14 @@ textarea{width:100%;min-height:110px;border:1px solid var(--in);border-radius:12
     }
     return { ...keep, wait, last, set };
   }
-  const NOT_NUM = ['state', 'memo1']; // 数ではないので、後から届いた数で消さない
+  const NOT_NUM = ['state', 'memo1', 'memo']; // 数ではないので、後から届いた数で消さない
+  /* 音声認識の候補（同じ声の聞き違い）から、読める文を選ぶ。どれも読めなければ1番目 */
+  function pickAlt(st, texts) {
+    const list = texts.filter(Boolean), res = list.map(x => voiceStep(st, x));
+    const ok = res.findIndex((r, i) => !r.msg && !r.ignored && (i === 0 || (!r.cmd && !r.jump && !r.clear)) && (r.set.length || r.cmd || r.jump || r.memo1 || r.memo || r.clear || r.wait !== (st.wait || null))); // 保存・移動・取り消しは1番目の候補だけ
+    const i = ok >= 0 ? ok : Math.max(0, res.findIndex((r, j) => !r.ignored && (j === 0 || (!r.cmd && !r.jump && !r.clear))));
+    return { text: list[i] || '', step: res[i] || voiceStep(st, '') };
+  }
   const addMemo1 = (memo, m1) => [...(memo || '').split('、').filter(x => x.trim() && !/^1果 /.test(x.trim())), m1].join('、');
 
   /* ---------- 進み具合と書き出し ---------- */
@@ -294,6 +307,16 @@ textarea{width:100%;min-height:110px;border:1px solid var(--in);border-radius:12
     const c = toCells(state), news = state.rows.filter(r => r.isNew);
     return { last: state.rows.length + 1, dates: tsv(c.map(r => [r[2]])), main: tsv(c.map(r => r.slice(5, 17))), newFrom: news.length ? news[0].line : 0, newRows: tsv(news.map(r => [String(r.no), r.tag])), news: news.map(r => `${r.no}番 ${r.tag}`) };
   }
+  /* シートへ送る形。受け取り側（sheet/receiver.gs）が、行の並びと元の値をシートと照らし合わせる */
+  function payload(state) {
+    const c = toCells(state);
+    return JSON.stringify({ kind: 'flowering-survey', v: 1, sample: !!state.sample, rows: state.rows.map((r, i) => {
+      const e = state.entries[r.id], rec = r.filled || !e || e.skipped ? null : { date: e.date, cells: [c[i][5], ...c[i].slice(6, 16).map(Number), c[i][16]] };
+      return { no: r.no, tag: r.tag, prev: r.prev.text, ...(r.isNew ? { isNew: true } : { orig: r.orig }), rec };
+    }) });
+  }
+  /* 送り先：Googleのウェブアプリの形だけを受け付ける */
+  const sendUrl = s => { const t = String(s || '').trim(); return /^https:\/\/script\.google\.com\/(a\/macros\/[a-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(t) ? t : ''; };
   function toCsv(state) {
     const q = s => { const t = String(s ?? ''); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
     const c = toCells(state), head = ['シートの行', ...HEAD.slice(0, 17), '確かめて保存'];
@@ -316,11 +339,11 @@ textarea{width:100%;min-height:110px;border:1px solid var(--in);border-radius:12
     }
     return s;
   }
-  return { HEAD, STATES, TODAY, ADDS, LABEL, LONG, COL, count, isDate, parseTsv, importSheet, addRow, removeRow, nextTags, walk, emptyState, emptyDraft, resolve, check, harvest, voiceStep, addMemo1, statusOf, toCells, outputs, toCsv, validateState };
+  return { HEAD, STATES, TODAY, ADDS, LABEL, LONG, COL, count, isDate, parseTsv, importSheet, addRow, removeRow, nextTags, walk, emptyState, emptyDraft, resolve, check, harvest, voiceStep, addMemo1, statusOf, toCells, outputs, pickAlt, payload, sendUrl, toCsv, validateState };
 });
 </script>
 <script>'use strict';
-const C = FlowerCore, KEY = 'flowering-survey-v1', PREV = KEY + '-before', $ = s => document.querySelector(s);
+const C = FlowerCore, KEY = 'flowering-survey-v1', PREV = KEY + '-before', URLKEY = 'flowering-survey-send-url', $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 let lastRaw = null, state = C.emptyState(), saveError = '', warnText = '', note = '', view = 'home', cur = null, date = today();
@@ -348,8 +371,8 @@ function save(next) { // 端末に保存できたときだけ true。できな�
     const raw = JSON.stringify(next); localStorage.setItem(KEY, raw); lastRaw = raw; saveError = ''; state = next; return true;
   } catch (e) { saveError = 'この端末に保存できませんでした。この画面のまま「入力中の値も含めてバックアップ」を押してください。'; return false; }
 }
-let ui = { mode: 'voice', read: true, micOk: false };
-try { const u = JSON.parse(localStorage.getItem(KEY + '-ui')); if (u) ui = { mode: u.mode === 'hand' ? 'hand' : 'voice', read: u.read !== false, micOk: u.micOk === true }; } catch (e) { /* 既定のまま */ }
+let ui = { mode: 'voice', read: true, quiet: true, micOk: false };
+try { const u = JSON.parse(localStorage.getItem(KEY + '-ui')); if (u) ui = { mode: u.mode === 'hand' ? 'hand' : 'voice', read: u.read !== false, quiet: u.quiet !== false, micOk: u.micOk === true }; } catch (e) { /* 既定のまま */ }
 const saveUi = () => { try { localStorage.setItem(KEY + '-ui', JSON.stringify(ui)); } catch (e) { /* 次に開くと既定に戻るだけ */ } };
 /* 読み上げは端末の中の日本語音声だけを使う（通信する音声は選ばない） */
 const synth = globalThis.speechSynthesis;
@@ -360,6 +383,15 @@ function say(text, done) {
   synth.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = 'ja-JP'; u.rate = 1.2;
   if (done) { let once = false; const f = () => { if (!once) { once = true; done(); } }; u.onend = u.onerror = f; setTimeout(f, 3000 + text.length * 300); }
   synth.speak(u);
+}
+let actx = null;
+function beep(kind) { // ok：入った（短く1回）／all：そろった（高く2回）／ready：また聞いています（低く1回）
+  navigator.vibrate?.(kind === 'all' ? [40, 60, 40] : 30);
+  try {
+    actx = actx || new (globalThis.AudioContext || globalThis.webkitAudioContext)();
+    const tones = { ok: [[880, 0]], all: [[988, 0], [1319, 0.12]], ready: [[523, 0]] }[kind] || [];
+    for (const [f, at] of tones) { const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + at; o.frequency.value = f; g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.1); }
+  } catch (e) { /* 音が出なくても、震えるだけで続ける */ }
 }
 const copy = () => JSON.parse(JSON.stringify(state));
 const rowOf = id => state.rows.find(r => r.id === id);
@@ -391,7 +423,7 @@ const go = v => { view = v; note = ''; render(); scrollTo(0, 0); };
 function render() {
   if (view !== 'entry') micStop();
   keepDraft();
-  $('#hd').textContent = '試作・シートには自動で入りません';
+  $('#hd').textContent = '試作・送るまでシートには入りません';
   $('#nav').innerHTML = [['home', '調査'], ['out', 'シートへ戻す'], ['data', 'データ']].map(([v, t]) => `<button data-a="go" data-v="${v}" ${view === v || (v === 'home' && ['entry', 'load', 'add'].includes(view)) ? 'aria-current="page"' : ''}>${t}</button>`).join('');
   $('#app').innerHTML = (saveError ? `<div class="issue bad-t" role="alert">${esc(saveError)}${view === 'entry' ? '<div style="margin-top:8px"><button data-a="backup">入力中の値も含めてバックアップ</button></div>' : ''}</div>` : draftFail ? '<div class="issue bad-t" role="alert">入力途中の値を、この端末に残せていません。1花房ごとに必ず保存してください。</div>' : '') + (warnText ? `<div class="issue warn" role="alert">${esc(warnText)}</div>` : '') + (note ? `<div class="issue ok" role="status">${esc(note)}</div>` : '') + VIEWS[view]();
   warnText = '';
@@ -410,7 +442,7 @@ const VIEWS = {
       <section class="card"><div class="row"><button data-a="add">新しい花房を足す</button><button data-a="go" data-v="load">別の週のタブを読み込む</button></div></section>`;
   },
   load() {
-    return `<h2>週のタブを読み込む</h2><section class="card"><ol style="padding-left:22px;margin-top:0"><li>v4のシートで、いちばん新しい「週_」のタブを開く</li><li>左上の角（Aの左、1の上）を押して全部を選び、コピーする</li><li>下の欄を長押しして貼り付ける</li></ol>
+    return `<h2>週のタブを読み込む</h2><section class="card"><ol style="padding-left:22px;margin-top:0"><li>v5のシート：シート側の画面で「今週の花房をコピーする」→「コピーする」を押す。<br>v4のシート：いちばん新しい「週_」のタブを開き、左上の角（Aの左、1の上）を押して全部を選び、コピーする</li><li>下の欄を長押しして貼り付ける</li></ol>
       <label for="paste">貼り付ける欄</label><textarea id="paste" spellcheck="false" autocomplete="off"></textarea>
       ${cur && cur.arm === 'load' ? `<div class="issue warn" style="margin-top:8px">今の記録${Object.keys(state.entries).length}件と入れ替わります。よければもう一度押してください。</div>` : ''}
       <button class="key" data-a="load" style="margin-top:10px">読み込む</button><p class="sub">貼り付けた内容は、この端末の中だけに残ります。</p></section>`;
@@ -437,21 +469,28 @@ const VIEWS = {
     const o = C.outputs(state), left = todo().length, of = k => state.rows.filter(r => C.statusOf(state, r) === k), sk = of('skipped'), fl = of('flag'), done = Object.values(state.entries).filter(e => !e.skipped);
     const secs = done.map(e => e.sec).filter(s => s > 0 && s <= 600).sort((a, b) => a - b), mid = secs.length ? secs[secs.length >> 1] : 0, no = o.newFrom ? ['①', '②', '③'] : ['', '①', '②'];
     const box = (id, t, at, text) => `<section class="card"><h3>${t}</h3><p>シートの <b>${at}</b> のマスを選んで貼り付け</p><button class="pri" data-a="copy" data-id="${id}">コピーする</button> <span id="c-${id}" class="sub"></span><textarea id="${id}" readonly style="margin-top:8px;min-height:64px">\n${esc(text)}</textarea></section>`;
+    const url = target(), ready = done.length || o.newFrom;
+    const send = `<section class="card"><h3>シートへ送る</h3>${state.sample ? '<p>見本の値は送れません。</p>' : !ready ? '<p>送る記録がまだありません。</p>' : url ? `<p>記録した${done.length}花房${o.newFrom ? `と、新しい花房${o.news.length}行` : ''}を送ります。次に開くシート側の画面で、中身を確かめて「書き込む」を押すまで、シートは変わりません。</p>
+      <form method="post" action="${esc(url)}" target="_blank" rel="noopener"><input type="hidden" name="data" value="${esc(C.payload(state))}"><button class="key">シートへ送る</button></form><p class="sub">シート側の画面が開かない、または貼り付けの欄が出たときは、<button data-a="copydata">データをコピー</button> <span id="c-data"></span></p>` : '<p>送り先がまだ決まっていません。「データ」の画面で、送り先を入れてください。</p>'}</section>`;
     return `<h2>シートへ戻す</h2>${state.sample ? '<div class="issue bad-t">見本の値です。本物のシートには貼らないでください。</div>' : ''}
-      ${left || sk.length ? `<div class="issue warn">まだ見ていない花房が${left + sk.length}あります${sk.length ? `（あとで：${esc(sk.map(title).join('、'))}）` : ''}。その行は、コピーした時のままで貼られます。</div>` : '<div class="issue ok">見ていない花房はありません。</div>'}
+      ${left || sk.length ? `<div class="issue warn">まだ見ていない花房が${left + sk.length}あります${sk.length ? `（あとで：${esc(sk.map(title).join('、'))}）` : ''}。その行は、コピーした時のままです。</div>` : '<div class="issue ok">見ていない花房はありません。</div>'}
       ${fl.length ? `<div class="issue warn">注意を確かめて保存した花房：${esc(fl.map(title).join('、'))}</div>` : ''}
       ${done.some(e => e.date < '2026-12-17') ? '<div class="issue warn">調査日が12/17より前です。「説明」のタブの「■ 着果の数え方…を始めた日」の日付を、今回の調査日に直してください。直さないと、次の週との差が計算されません。</div>' : ''}
+      ${send}<details class="hand"><summary>手で貼り付ける</summary>
       <div class="issue info">貼る前に、シートのコピーを1つ残してください。読み込んだ後でシートの行を足したり、並べ替えたり、書き込んだりしたときは貼らないでください。</div>
       ${o.newFrom ? box('o-new', `${no[0]} 新しい花房`, 'A' + o.newFrom, o.newRows) + `<div class="issue info">「花房の一覧」のタブにも足してください：${esc(o.news.join('、'))}</div>` : ''}
       ${box('o-date', `${no[1]} 訪問日`, 'C2', o.dates)}${box('o-main', `${no[2]} 状態からメモまで`, 'F2', o.main)}
-      <section class="card"><p>貼った後、${o.last}行目が <b>${esc(title(state.rows[state.rows.length - 1]))}</b> で、右隣の値がその花房のものなら、ずれていません。</p>${mid ? `<p class="sub">1花房にかかった時間（真ん中の値）：${mid}秒（${secs.length}花房）</p>` : ''}</section>`;
+      <section class="card"><p>貼った後、${o.last}行目が <b>${esc(title(state.rows[state.rows.length - 1]))}</b> で、右隣の値がその花房のものなら、ずれていません。</p></section></details>${mid ? `<p class="sub">1花房にかかった時間（真ん中の値）：${mid}秒（${secs.length}花房）</p>` : ''}`;
   },
   data() {
     return `<h2>データ</h2><section class="card"><h3>書き出す</h3><p class="sub">記録はこの端末の中だけにあります。途中でもバックアップしてください。</p><div class="row"><button class="pri" data-a="backup">バックアップを保存</button><button data-a="csv">表（CSV）を保存</button></div></section>
+      <section class="card"><h3>シートへの送り先</h3><p class="sub">シートに付けたプログラムの「ウェブアプリ」のURL。この端末の中だけに残ります。</p><input id="url" type="url" aria-label="送り先のURL" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(target())}"><p><button data-a="seturl">送り先を保存</button> <span id="c-url" class="sub"></span></p></section>
       <section class="card"><h3>バックアップから戻す</h3><input type="file" id="file" accept=".json,application/json" aria-label="バックアップのファイル">
       ${cur && cur.restore ? `<div class="issue warn" style="margin-top:10px">花房${cur.restore.rows.length}・記録${Object.keys(cur.restore.entries).length}件に入れ替えます。<div style="margin-top:8px"><button data-a="restore">入れ替える</button></div></div>` : ''}${hasPrev() ? '<p><button data-a="undo">入れ替える前の記録に戻す</button></p>' : ''}</section>`;
   },
 };
+const target = () => { try { const u = localStorage.getItem(URLKEY) || ''; return C.sendUrl(u) || demoUrl(u); } catch (e) { return ''; } };
+const demoUrl = u => (location.hostname === 'localhost' && u === location.origin + '/exec' ? u : ''); // 手元の試し用だけ
 const plantNos = () => [...new Set(C.walk(state).map(r => r.no))];
 const rowsOf = no => C.walk(state).filter(r => r.no === no);
 function plantState(no) { // 株の色：まだの花房が1つでもあれば、済みにしない
@@ -481,11 +520,11 @@ function voiceBox(r, v) {
   const values = `<div class="grid" style="grid-template-columns:1fr"><div class="${bad('state')}" style="font-size:17px">状態：${esc(v.state || '—')}</div></div><div class="sub">今日の数</div><div class="grid" style="grid-template-columns:repeat(3,1fr)">${t('open')}${t('green')}${t('colored')}</div><div class="sub">前回から増えた数（無ければ言わない）</div>
     <div class="grid" style="grid-template-columns:repeat(4,1fr)">${a('flowers')}${a('set')}${a('thin')}${a('drop')}${a('rot')}${a('mal')}${a('other')}<div><small>メモ</small><span style="font-size:12px;overflow-wrap:anywhere">${esc(v.memo || '・')}</span></div></div>`;
   return `${SR ? `<button data-a="mic" class="${mic.on ? '' : 'pri'}" style="width:100%;min-height:56px" aria-pressed="${mic.on}">${mic.on ? '■ 聞き取りを止める' : '● 聞き取りを始める'}</button>${values}
-    <div class="issue ${mic.on ? 'info' : 'none'}" style="margin-top:10px">${mic.on ? `<b>${cur.wait ? `${C.LABEL[cur.wait]}の数を待っています` : 'どうぞ。数えるたびに言ってください'}</b>` : '「咲いている花……2」「青い果実……3」と、数えるたびに言います。最後に「次」で保存。'}${cur.last ? `<br>聞こえた言葉：${esc(cur.last)}` : ''}</div>` : '<div class="issue bad-t">このブラウザでは聞き取りを使えません。「手で入れる」を使ってください。</div>'}
+    <div class="issue ${mic.on ? 'info' : 'none'}" style="margin-top:10px">${mic.on ? `<b>${cur.wait ? `${C.LABEL[cur.wait]}の数を待っています` : 'どうぞ。数えるたびに言ってください'}</b>` : '「花2」「青3」「着果1」と、数えるたびに言います。状態（つぼみ・咲き終わり）や「メモ ○○」も言えます。入ると「ピッ」、そろうと「ピピッ」。最後に「次」で保存。'}${cur.last ? `<br>聞こえた言葉：${esc(cur.last)}` : ''}</div>` : '<div class="issue bad-t">このブラウザでは聞き取りを使えません。「手で入れる」を使ってください。</div>'}
     ${cur.arm === 'mic' ? '<div class="issue warn" role="alert">聞き取りの間、周りの会話も含めて、声がブラウザの音声認識（ChromeではGoogle）に送られます。よければ、もう一度「聞き取りを始める」を押してください。この確認は初回だけです。</div>' : ''}
     ${mic.err ? `<div class="issue bad-t" role="alert">${esc(mic.err)}</div>` : ''}${cur.smsg ? `<div class="issue warn" role="status">${esc(cur.smsg)}</div>` : ''}
     <details class="sub" style="margin-bottom:12px"><summary>言い方</summary><b>咲いている花</b>：今日開いている花。短く「花2」でもよい<br><b>青い果実</b>：花びらが全部落ち、赤い所がまったく無い実。小さい実も入れる。「青3」でもよい<br><b>色づいた果実</b>：少しでも赤く、赤いのが8割に届かない実。「色1」でもよい。8割以上は熟した実なので入れない<br><b>前回から増えた数</b>：咲いた花（「開花2」でもよい）・着果・摘花・落果・腐敗・奇形・取り残し（無ければ言わない）<br>「てきか」は、花を摘んだ数に入ります。実を摘んだときは入れず、メモに書いてください<br><b>状態</b>：つぼみ・咲き終わり・収穫終わり（花が1以上なら「咲いている」になる）<br><b>まとめて</b>：「花2 青3 着果1」でもよい<br><b>1番果</b>：「1番果 3割」「1番果 収穫」<br><b>株を移る</b>：「12番」「12番の主2」「次の株」<br><b>操作</b>：次・正しい・取り消し・あとで</details>
-    <div class="row" style="margin-bottom:12px"><button data-a="read" aria-pressed="${ui.read}">読み上げ：${ui.read ? '入' : '切'}</button><span class="sub" id="novoice">${ui.read && !voiceJa() ? 'この端末では、通信なしの日本語音声が見つかりません（画面には出ます）' : ''}</span></div>${SR ? '<p class="sub">聞き取りの間、声はブラウザの音声認識（ChromeではGoogle）に送られます。使わないときは止めてください。</p>' : ''}`;
+    <div class="row" style="margin-bottom:12px"><button data-a="read" aria-pressed="${ui.read}">読み上げ：${ui.read ? '入' : '切'}</button><button data-a="quiet" aria-pressed="${!ui.quiet}">入った数：${ui.quiet ? '音で知らせる' : '読み上げる'}</button><span class="sub" id="novoice">${ui.read && !voiceJa() ? 'この端末では、通信なしの日本語音声が見つかりません（画面には出ます）' : ''}</span></div>${SR ? '<p class="sub">聞き取りの間、声はブラウザの音声認識（ChromeではGoogle）に送られます。使わないときは止めてください。</p>' : ''}`;
 }
 /* Chromeの音声認識は、黙っていると自分で止まるので、止めるまで何度でも聞き直す */
 const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
@@ -494,19 +533,23 @@ const MIC_ERR = { 'not-allowed': 'マイクが許可されていません。ブ�
 function micHear() {
   clearTimeout(mic.timer);
   if (!mic.on || mic.talk || mic.rec || view !== 'entry') return;
-  const rec = new SR(), from = cur.id, t0 = Date.now(); let used = false;
-  mic.rec = rec; rec.lang = 'ja-JP'; rec.continuous = false; rec.interimResults = false; rec.maxAlternatives = 1;
-  rec.onresult = ev => {
-    const r = ev.results[ev.results.length - 1];
-    if (used || mic.rec !== rec || !mic.on || !cur || cur.id !== from || !r.isFinal) return; // 花房を替えた後に届いた古い言葉は捨てる
-    used = true; mic.quick = 0; micText(r[0].transcript);
+  const rec = new SR(), from = cur.id, t0 = Date.now(), seen = new Set(); let used = false;
+  mic.rec = rec; rec.lang = 'ja-JP'; rec.continuous = true; rec.interimResults = false; rec.maxAlternatives = 5;
+  rec.onstart = () => { if (mic.cue && mic.rec === rec) { mic.cue = false; beep('ready'); } };
+  rec.onresult = ev => { // 1回の聞き取りで何文でも受ける。読み上げ中や、花房を替えた後に届いた古い言葉は捨てる
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const r = ev.results[i];
+      if (seen.has(i) || !r.isFinal) continue; seen.add(i);
+      if (mic.rec !== rec || !mic.on || mic.talk || !cur || cur.id !== from) return;
+      used = true; mic.quick = 0; micText([...r].map(a => a.transcript));
+    }
   };
   rec.onerror = ev => { if (mic.rec === rec && MIC_ERR[ev.error]) micFail(`${MIC_ERR[ev.error]}（${ev.error}）`); };
   rec.onend = () => {
     if (mic.rec !== rec) return;
     mic.rec = null; mic.quick = used || Date.now() - t0 > 1000 ? 0 : mic.quick + 1;
     if (mic.quick >= 5) return micFail('音声認識がすぐ止まってしまいます。「手で入れる」を使ってください（short）');
-    mic.timer = setTimeout(micHear, 150);
+    mic.timer = setTimeout(micHear, 0);
   };
   try { rec.start(); } catch (e) { mic.rec = null; micFail(`音声認識を始められません（${e.name}）`); }
 }
@@ -515,16 +558,17 @@ function micStop() { if (!mic.on) return; mic.on = false; hush(); micDrop(); mic
 function micFail(msg) { micStop(); mic.err = msg; render(); say('聞き取りが止まりました。画面を見てください'); }
 const hush = () => { talkNo++; mic.talk = false; synth?.cancel(); }; // 花房を替えたら、前の花房の読み上げを止める
 let talkNo = 0; // 読み上げの間は聞かない。終わったら、また聞く
-function micSay(text) { micDrop(); mic.talk = true; const n = ++talkNo; say(text, () => { if (n !== talkNo) return; mic.talk = false; micHear(); }); }
-function micText(text) {
-  const s = C.voiceStep({ wait: cur.wait, last: cur.prev }, text), d = cur.d;
+function micSay(text) { micDrop(); mic.talk = true; const n = ++talkNo; say(text, () => { if (n !== talkNo) return; mic.talk = false; mic.cue = true; micHear(); }); }
+function micText(texts) {
+  const { text, step: s } = C.pickAlt({ wait: cur.wait, last: cur.prev }, [].concat(texts)), d = cur.d;
   cur.last = text; if (s.ignored) return render();
   cur.wait = s.wait; cur.prev = s.last; cur.smsg = s.msg; cur.arm = '';
   if (s.jump) return jump(s.jump);
   const set = (f, v) => { if (f === 'state' || C.TODAY.includes(f)) d[f] = String(v); else d.add[f] = v === 0 || v === '' ? '' : String(v); };
-  if (s.clear === 'memo1') d.memo = cur.memoWas; else if (s.clear) set(s.clear, '');
+  if (s.clear === 'memo1' || s.clear === 'memo') d.memo = cur.memoWas; else if (s.clear) set(s.clear, '');
   for (const x of s.set) set(x.f, x.v);
   if (s.memo1) { cur.memoWas = d.memo; d.memo = C.addMemo1(d.memo, s.memo1); }
+  if (s.memo) { cur.memoWas = d.memo; d.memo = [d.memo, s.memo].filter(x => x && x.trim()).join('、'); }
   if (s.cmd) {
     const id = cur.id, place = rowOf(id).place;
     if (s.cmd === 'skip') {
@@ -541,8 +585,12 @@ function micText(text) {
   const r = rowOf(cur.id), v = C.resolve(r, d), all = C.check(r, d), big = all.filter(i => i.code.startsWith('big_') && s.set.some(x => x.f === i.field));
   cur.issues = big; cur.shown = ''; render();
   const said = s.set.map(x => (x.f === 'state' ? x.v : C.TODAY.includes(x.f) ? `${C.LABEL[x.f]}${x.v}` : `${x.f === 'thin' ? '摘んだ花' : x.f === 'other' ? '取り残し' : C.LABEL[x.f]}プラス${x.v}、累計${v[x.f]}`));
-  const out = [s.msg, ...said, s.memo1 || '', ...big.map(i => i.msg), (s.set.length || s.memo1) && !all.length ? `そろいました${d.colored === '' && v.state !== 'つぼみ' && v.state !== '収穫が終わった' ? '。色づいた果実は0' : ''}` : ''].filter(Boolean).join('。');
-  if (out) micSay(out);
+  const got = s.set.length || s.memo1 || s.memo || s.clear || s.wait !== null;
+  if (s.msg || big.length || !ui.quiet) { // 静かにする設定でなければ、これまでどおり読み上げる
+    const out = [s.msg, ...(ui.quiet ? [] : said), ui.quiet ? '' : s.memo1 || '', ...big.map(i => i.msg), !ui.quiet && (s.set.length || s.memo1) && !all.length ? `そろいました${d.colored === '' && v.state !== 'つぼみ' && v.state !== '収穫が終わった' ? '。色づいた果実は0' : ''}` : ''].filter(Boolean).join('。');
+    if (out) return micSay(out);
+  }
+  if (got) beep((s.set.length || s.memo1 || s.memo) && !all.length && !cur.wait ? 'all' : 'ok');
 }
 function jump(to) { // 声で株を移る。保存していない値があれば移らない
   const from = rowOf(cur.id), say1 = m => { render(); micSay(m); }, open1 = r => { openRow(r.id); render(); scrollTo(0, 0); micSay(`${yomi(r)}。${r.place}`); };
@@ -653,6 +701,7 @@ const ACT = {
   },
   mode: d => { micStop(); cur.wait = null; cur.prev = null; ui.mode = d.v; saveUi(); render(); },
   read: () => { ui.read = !ui.read; if (!ui.read && synth) synth.cancel(); saveUi(); render(); },
+  quiet: () => { ui.quiet = !ui.quiet; saveUi(); render(); },
   state: d => { cur.d.state = cur.d.state === d.v ? '' : d.v; touch(); render(); },
   step(d) {
     if (!/^-?\d*$/.test(C.TODAY.includes(d.f) ? cur.d[d.f] : cur.d.add[d.f] ?? '')) return alertBox('数でない文字が入っています。消してから入れ直してください。');
@@ -666,6 +715,12 @@ const ACT = {
     if ((dirty() || (e && !e.skipped)) && cur.arm !== 'skip') { cur.arm = 'skip'; render(); return alertBox('入れた値を消して「あとで」にします。よければ、もう一度押してください。'); }
     putSkip();
   },
+  seturl() {
+    const v = $('#url').value.trim(), u = C.sendUrl(v) || demoUrl(v); if (v && !u) return alertBox('送り先のURLの形が違います。「https://script.google.com/macros/s/」で始まり「/exec」で終わるURLを入れてください。');
+    try { if (u) localStorage.setItem(URLKEY, u); else localStorage.removeItem(URLKEY); } catch (e) { return alertBox('送り先を、この端末に残せませんでした。'); }
+    $('#c-url').textContent = u ? '保存しました' : '送り先を消しました';
+  },
+  async copydata() { try { await navigator.clipboard.writeText(C.payload(state)); $('#c-data').textContent = 'コピーしました。シート側の画面の欄に貼り付けてください'; } catch (e) { $('#c-data').textContent = 'コピーできませんでした。「手で貼り付ける」を使ってください'; } },
   async copy(d) {
     const t = $('#' + d.id), tell = m => { $('#c-' + d.id).textContent = m; };
     try { await navigator.clipboard.writeText(t.value); tell('コピーしました'); }
@@ -677,6 +732,7 @@ const ACT = {
   undo() { let s; try { s = C.validateState(JSON.parse(localStorage.getItem(PREV))); } catch (e) { return alertBox('入れ替える前の記録は読めない形でした。'); } replaceAll(s, '入れ替える前の記録に戻しました。もう一度押すと取り替わります。'); },
 };
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (b && fresh()) ACT[b.dataset.a](b.dataset); });
+document.addEventListener('submit', ev => { if (!fresh()) ev.preventDefault(); }); // 別のタブで記録が進んでいたら、古い内容を送らない
 document.addEventListener('input', ev => {
   if (ev.target.id === 'date') { const v = ev.target.value; if (C.isDate(v) && v <= today()) date = v; return; } // 空や未来の日付は受け付けない
   const f = ev.target.dataset.f; if (!f || !cur || !cur.d) return;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-I9RaURp7TfcFy1oNzoYEqGCYRZT91BPLQ1X+FADbgzw=' 'sha256-A/xG2kzGKiDPATi8uuqgjxnQDLp5Vwf3OTXnL6EPfRU='; base-uri 'none'; form-action https://script.google.com https://script.googleusercontent.com https://accounts.google.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-Dh7WQ1UW8JG3x4MDBUD5/GISlUMjbwSP9J7p199xY2k=' 'sha256-A/xG2kzGKiDPATi8uuqgjxnQDLp5Vwf3OTXnL6EPfRU='; base-uri 'none'; form-action https://script.google.com https://script.googleusercontent.com https://accounts.google.com">
 <title>A区 開花調査（試作）</title>
 <style>
 :root{color-scheme:light;--g:#2E7D52;--gd:#246A44;--r:#C8323F;--bg:#F4F7F3;--line:#D9E2DB;--in:#C9D6CD;--t:#17241D;--s:#4F5E55}
@@ -222,10 +222,13 @@ textarea{width:100%;min-height:110px;border:1px solid var(--in);border-radius:12
     }
     return { tokens, unread };
   }
+  // 音声認識の文字には、見えない字（ゼロ幅の空白・向きの印など）や「：」が混じることがある。読む前に除く
+  const clean = text => String(text).normalize('NFKC').replace(/[\p{Zl}\p{Zp}]/gu, ' ').replace(/[\p{Cf}\u034f\ufe00-\ufe0f\u{e0100}-\u{e01ef}\u115f\u1160\u3164\uffa0\u2800]/gu, '').replace(/(?<!\d)[:：]|[:：](?!\d)/g, ' '); // 「10:30」の時刻は残す
+  const codes = chars => [...new Set(chars)].slice(0, 4).map(c => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')).join(' '); // 読めなかった字の番号（原因を調べるため）
   /* st：{wait 数を待っている項目, last 直前に入れた項目} */
   function voiceStep(st, text) {
     const keep = { wait: st.wait || null, last: st.last || null, set: [], clear: null, cmd: null, memo1: null, memo: null, jump: null, msg: '', ignored: false };
-    let t = String(text).normalize('NFKC').replace(/[\s、。・,!?]+/g, ' ').trim(); const flat = t.replace(/ /g, '');
+    let t = clean(text).replace(/[\s、。・,!?]+/g, ' ').trim(); const flat = t.replace(/ /g, '');
     const cmd = COMMANDS.find(([, re]) => re.test(flat));
     if (cmd) {
       if (cmd[0] !== 'undo') return keep.wait ? { ...keep, msg: `${LABEL[keep.wait]}の数がまだです` } : { ...keep, cmd: cmd[0] };
@@ -262,7 +265,7 @@ textarea{width:100%;min-height:110px;border:1px solid var(--in);border-radius:12
       return named ? { ...keep, msg: `「${t}」の数を読めません。${LABEL[named[1].f]}を、もう一度`, unreadable: true } : { ...keep, ignored: true };
     }
     if (!tokens.length) return { ...keep, ignored: true };
-    if (unread) return { ...keep, msg: `「${t}」を読めません。もう一度`, unreadable: true };
+    if (unread) return { ...keep, msg: `「${t}」を読めません。もう一度（読めない字 ${codes(unread)}）`, unreadable: true };
     if (!keep.wait && tokens[0].v !== undefined) { // 名前のない数：直前の数が割れて届いたおそれ（12→1と2）。直前の値も信用しない
       if (keep.last && !NOT_NUM.includes(keep.last) && tokens.every(k => k.v !== undefined)) return { ...keep, clear: keep.last, wait: keep.last, last: null, msg: `数が2つ聞こえました。${LABEL[keep.last]}の数を、もう一度` };
       return { ...keep, msg: '先に項目の名前を言ってください' };

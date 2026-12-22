@@ -231,9 +231,12 @@ button.key.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom))
   };
   const LABEL_LIST = Object.entries(VOICE_LABELS).flatMap(([f, ws]) => ws.map(w => [w, f])).sort((a, b) => b[0].length - a[0].length);
   const failMsg = msg => ({ ok: false, msg });
+  // 音声認識の文字には、見えない字（ゼロ幅の空白・向きの印など）や「：」が混じることがある。読む前に除く
+  const clean = text => String(text).normalize('NFKC').replace(/[\p{Zl}\p{Zp}]/gu, ' ').replace(/[\p{Cf}\u034f\ufe00-\ufe0f\u{e0100}-\u{e01ef}\u115f\u1160\u3164\uffa0\u2800]/gu, '').replace(/(?<!\d)[:：]|[:：](?!\d)/g, ' '); // 「10:30」の時刻は残す
+  const codes = chars => [...new Set(chars)].slice(0, 4).map(c => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')).join(' '); // 読めなかった字の番号（原因を調べるため）
   function readVoice(text) {
     const D = '〇一二三四五六七八九', fail = failMsg;
-    const s = String(text).normalize('NFKC').toLowerCase()
+    const s = clean(text).toLowerCase()
       .replace(/([一二三四五六七八九]?)十([一二三四五六七八九]?)/g, (_, a, b) => ` ${(a ? D.indexOf(a) : 1) * 10 + (b ? D.indexOf(b) : 0)} `)
       .replace(/[〇一二三四五六七八九]/g, c => ` ${D.indexOf(c)} `)
       .replace(/(\d)\s*(?:点|てん)\s*(\d)/g, '$1.$2')
@@ -293,7 +296,7 @@ button.key.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom))
   const COMMANDS = [['next', /^(次|つぎ|保存)(へ|です)?$/], ['ok', /^(このままで)?正しい(です)?$/], ['undo', /^(取り?消し|やり直し|やりなおし)(て|です)?$/]];
   function voiceStep(st, text) {
     const keep = { wait: st.wait || null, last: st.last || null, set: [], clear: null, cmd: null, msg: '', ignored: false };
-    let t = String(text).normalize('NFKC').replace(/[\s、。・,]+/g, ' ').trim();
+    let t = clean(text).replace(/[\s、。・,:]+/g, ' ').trim();
     const cmd = COMMANDS.find(([, re]) => re.test(t.replace(/ /g, '')));
     if (cmd) {
       if (cmd[0] !== 'undo') return keep.wait ? { ...keep, msg: `${FIELDS[keep.wait].label}の数がまだです` } : { ...keep, cmd: cmd[0] };
@@ -312,7 +315,7 @@ button.key.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom))
     if (unread || (!keep.wait && isNum(tokens[0]))) {
       // 名前のない数：直前の数が割れて届いたおそれ（28→2と8、6.2→6と点2）。直前の値も信用しない
       if (keep.last && !keep.wait && !tokens.some(k => k.f)) return { ...keep, clear: keep.last, wait: keep.last, last: null, msg: `数が2つ聞こえました。${FIELDS[keep.last].label}の数を、もう一度` };
-      return { ...keep, msg: unread ? `「${t}」を読めません。もう一度` : '先に項目の名前を言ってください', unreadable: !!unread };
+      return { ...keep, msg: unread ? `「${t}」を読めません。もう一度（読めない字 ${codes(unread)}）` : '先に項目の名前を言ってください', unreadable: !!unread };
     }
     // 数を待っているときに、別の項目の名前だけが届いた：黙って待つ項目を替えない（聞き違いで、待っている数を取り違えないため）
     if (keep.wait && tokens.every(k => k.f) && tokens.some(k => k.f !== keep.wait)) return { ...keep, msg: `${FIELDS[keep.wait].label}の数がまだです。数を言うか、取り消し、と言ってください` };

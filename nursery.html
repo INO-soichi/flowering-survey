@@ -226,7 +226,7 @@ button.key.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom))
    * 推測で埋めない：数が合わない、読めない言葉が混じる、同じ項目が2回あるときは断って言い直してもらう */
   // 電解水・電解：「展開数」の実地の聞き違い（2026-12-22 の試しで、読めない字の番号から分かった）
   const VOICE_LABELS = {
-    unfolded: ['展開数', '展開', '転回', '天海', '天界', '店解', 'てんかい', 'テンカイ', '電解水', '電解数', '電解', 'でんかい', 'デンカイ', 'てんかいすう', 'テンカイスウ'], leaves: ['葉の枚数', '葉枚数', 'は枚数', 'はまいすう', '歯枚数', '派枚数', '葉数', '枚数', '葉', '歯'],
+    unfolded: ['展開数', '展開', '転回', '天海', '天界', '店解', 'てんかい', 'テンカイ', '電解水', '電解数', '電解', 'でんかい', 'デンカイ', 'てんかいすう', 'テンカイスウ'], leaves: ['葉の枚数', '葉のまい数', '葉まい数', '葉っぱの数', '葉っぱ', '葉の数', '葉枚数', 'は枚数', 'はまいすう', '歯枚数', '派枚数', '葉数', '枚数', '葉', '歯'],
     len: ['小葉の長さ', '葉の長さ', '小葉長', '葉長', '長さ', 'ながさ', '中さ'], wid: ['小葉の幅', '葉の幅', '小葉幅', '葉幅', '幅', 'はば', 'ハバ'],
     crown: ['クラウン径', 'クラウンけい', 'クラウン', 'くらうん', 'グラウン', 'クラン'],
   };
@@ -242,7 +242,8 @@ button.key.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom))
       .replace(/[〇一二三四五六七八九]/g, c => ` ${D.indexOf(c)} `)
       .replace(/(\d)\s*(?:点|てん)\s*(\d)/g, '$1.$2')
       .replace(/(\d+)\s*枚?\s*半/g, '$1.5')
-      .replace(/[.。]\s*$/, '');
+      .replace(/[.。]\s*$/, '')
+      .replace(/([^\d\s])\s+(?=[^\d\s])/g, '$1'); // 字と字の間の空白は詰める（「展開 数」「洋 枚数」）
     const tokens = [], unread = [];
     for (let i = 0; i < s.length;) {
       const rest = s.slice(i);
@@ -251,10 +252,16 @@ button.key.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom))
       if (/^\d+(?:\.\d+)?(?:\s*(?:mm|ミリメートル|ミリ))?未満/.test(rest)) return fail('「未満」は「1ミリ未満」だけで使えます');
       m = /^\d+(?:\.\d+)?/.exec(rest);
       if (m) { tokens.push({ v: Number(m[0]) }); i += m[0].length; continue; }
+      const l = LABEL_LIST.find(([w]) => rest.startsWith(w)); // 単位の「枚」より先に見る（「枚数」を「枚」と「数」に割らない）
+      if (l) { tokens.push({ f: l[1] }); i += l[0].length; const m2 = /^\s*(?:数|すう|スウ)/.exec(s.slice(i)); if (m2) i += m2[0].length; continue; } // 「転回数」「天界 数」：聞き違いの後ろに残る「数」は項目名の一部として読み飛ばす
       m = /^(?:[\s、。,・]+|ミリメートル|ミリ|mm|枚|えーと|えっと|です)/.exec(rest);
       if (m) { i += m[0].length; continue; }
-      const l = LABEL_LIST.find(([w]) => rest.startsWith(w));
-      if (l) { tokens.push({ f: l[1] }); i += l[0].length; const m2 = /^\s*(?:数|すう|スウ)/.exec(s.slice(i)); if (m2) i += m2[0].length; continue; } // 「転回数」「天界 数」：聞き違いの後ろに残る「数」は項目名の一部として読み飛ばす
+      // 聞き違いの多い2項目だけ、形で見分ける（実地：2026-12-22）。
+      // 葉枚数：1〜2字＋「枚数」（洋枚数・用枚数・要枚数・は枚数）。展開数：1字＋「開・解・界・回・海・会」＋「数・水」（展開数・天界数・電解水・転回数）
+      m = /^[^\d\s.]{1,2}枚数/.exec(rest);
+      if (m) { tokens.push({ f: 'leaves' }); i += m[0].length; continue; }
+      m = /^[^\d\s.葉歯幅長]{1}[開解界回海会](?:数|水|すう)/.exec(rest);
+      if (m) { tokens.push({ f: 'unfolded' }); i += m[0].length; continue; }
       if (tokens.length && tokens[tokens.length - 1].f && /^[はが]/.test(rest)) { i++; continue; } // 「幅は29」
       unread.push(rest[0]); i++;
     }
@@ -321,8 +328,9 @@ button.key.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom))
     // 数を待っているときに、別の項目の名前だけが届いた：黙って待つ項目を替えない（聞き違いで、待っている数を取り違えないため）
     if (keep.wait && tokens.every(k => k.f) && tokens.some(k => k.f !== keep.wait)) return { ...keep, msg: `${FIELDS[keep.wait].label}の数がまだです。数を言うか、取り消し、と言ってください` };
     let wait = keep.wait, last = keep.last; const set = [];
-    for (const k of tokens) {
+    for (const [j, k] of tokens.entries()) {
       if (k.f) {
+        if (j && tokens[j - 1].f) return { ...keep, msg: '項目の名前が2つ続きました。もう一度' }; // 「展開枚数4」：どちらの項目か決めない
         if (wait && set.length) return { ...keep, msg: '項目の名前と数の組が合いません。もう一度' };
         wait = k.f; continue;
       }

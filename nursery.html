@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action https://script.google.com https://script.googleusercontent.com https://accounts.google.com">
 <title>育苗 生育調査（試作）</title>
 <style>
 :root{color-scheme:light;--g:#2E7D52;--gd:#246A44;--r:#C8323F;--bg:#F4F7F3;--line:#D9E2DB;--in:#C9D6CD;--t:#17241D;--s:#4F5E55}
@@ -489,13 +489,26 @@ button.key.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom))
     return s;
   }
 
+  /* ---------- シートへ送る（シート側のプログラム sheet/receiver.gs が読む形）。見本は入れない ---------- */
+  function payload(state) {
+    const lots = new Map(state.lots.filter(l => !l.sample).map(l => [l.id, l]));
+    const records = Object.values(state.records).filter(r => lots.has(r.lotId)).map(r => {
+      const l = lots.get(r.lotId), v = f => (num(r[f]) ? r[f] : null);
+      return { lot: l.name, variety: l.variety, no: r.no, date: r.date, alive: r.alive !== false, skipped: !!r.skipped,
+        unfolded: v('unfolded'), leaves: v('leaves'), len: v('len'), wid: v('wid'), crown: r.crownLt1 ? null : v('crown'), crownLt1: !!r.crownLt1, memo: String(r.memo || '').trim() };
+    }).sort((a, b) => (a.date + a.lot + a.no < b.date + b.lot + b.no ? -1 : 1));
+    return JSON.stringify({ kind: 'nursery-survey', v: 1, records });
+  }
+  const sendUrl = s => { const t = String(s || '').trim(); return /^https:\/\/script\.google\.com\/(a\/macros\/[a-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(t) ? t : ''; };
+
   return { FIELDS, TARGET_MM, isDate, daysBetween, addDays, weekOf, parseNum, keyOf, emptyState, historyOf, laterOf, lastValue, deadBefore, isPotted, needsCrown,
-    checkEntry, shortOf, labelOf, parseVoice, voiceStep, pickAlt, timing, surveyStatus, surveyDates, summary, crownMedian, median, days80, estimate10mm, toCsv, CSV_HEAD, validateState };
+    checkEntry, shortOf, labelOf, parseVoice, voiceStep, pickAlt, timing, surveyStatus, surveyDates, summary, crownMedian, median, days80, estimate10mm, toCsv, CSV_HEAD, validateState, payload, sendUrl };
 });
 </script>
 <script>
 'use strict';
-const C = SurveyCore, KEY = 'nursery-survey-v1', PREV = KEY + '-before-restore', $ = s => document.querySelector(s);
+const C = SurveyCore, KEY = 'nursery-survey-v1', PREV = KEY + '-before-restore', URLKEY = KEY + '-send-url', $ = s => document.querySelector(s);
+const target = () => { try { return C.sendUrl(localStorage.getItem(URLKEY)); } catch (e) { return ''; } };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const jp = s => { const [y, m, d] = s.split('-'); return `${+m}/${+d}`; };
@@ -645,6 +658,9 @@ const VIEWS = {
   data() {
     return `<h2>データ</h2><section class="card"><h3>書き出す</h3><p class="sub">記録はこの端末の中だけにあります。端末の故障やブラウザの履歴の削除で消えるので、調査のたびにバックアップしてください。</p>
       <div class="row"><button class="pri" data-a="backup">バックアップを保存</button><button data-a="csv">表（CSV）を保存</button></div><p class="sub">CSVは「シミュレータ取込」と同じ列の並びです。見本は入りません。</p></section>
+      ${(() => { const url = target(), n = JSON.parse(C.payload(state)).records.length; return `<section class="card"><h3>シートへ送る</h3>${!n ? '<p class="sub">送る記録がまだありません。</p>' : url ? `<p class="sub">記録${n}件を「株調査」に送ります。1日の終わりに1回押してください。シート側の画面が開いて、そのまま書き込みます。シートの値を書き直す株や、調査日がシートとずれる株があるときだけ、中身を見せるので、確かめて「書き込む」を押してください。もう同じ値が入っている株は書きません。</p>
+      <form method="post" action="${esc(url)}" target="_blank" rel="noopener"><input type="hidden" name="data" value="${esc(C.payload(state))}"><button class="pri">シートへ送る</button></form>` : '<p class="sub">送り先がまだ決まっていません。下の「シートへの送り先」に入れてください。</p>'}</section>`; })()}
+      <section class="card"><h3>シートへの送り先</h3><p class="sub">シートに付けたプログラムの「ウェブアプリ」のURL。この端末の中だけに残ります。</p><input id="url" type="url" inputmode="url" autocomplete="off" aria-label="シートへの送り先" value="${esc(target())}"><div class="row"><button data-a="saveurl">送り先を保存</button><span id="c-url" class="sub"></span></div></section>
       <section class="card"><h3>バックアップから戻す</h3><p class="sub">今の記録と入れ替わります。先に今の分をバックアップしてください。</p><input type="file" id="file" accept=".json,application/json" aria-label="バックアップのファイル">
       ${cur && cur.restore ? `<div class="issue warn" style="margin-top:10px">ロット${cur.restore.lots.length}件・記録${Object.keys(cur.restore.records).length}件に入れ替えます。<div style="margin-top:8px"><button data-a="restore">入れ替える</button></div></div>` : ''}
       ${hasPrev() ? '<p><button data-a="undo">入れ替える前の記録に戻す</button></p>' : ''}</section>`;
@@ -891,6 +907,11 @@ const ACT = {
   },
   finish: () => { if (leaving()) go('finish'); },
   backup: () => download(`生育調査_バックアップ_${today()}.json`, blocked() ? localStorage.getItem(KEY) : JSON.stringify(state), 'application/json'),
+  saveurl() {
+    const v = $('#url').value.trim(), u = C.sendUrl(v); if (v && !u) return alertBox('送り先のURLの形が違います。「https://script.google.com/macros/s/」で始まり「/exec」で終わるURLを入れてください。');
+    try { if (u) localStorage.setItem(URLKEY, u); else localStorage.removeItem(URLKEY); } catch (e) { return alertBox('送り先を、この端末に残せませんでした。'); }
+    render(); $('#c-url').textContent = u ? '保存しました' : '送り先を消しました';
+  },
   csv: () => download(`生育調査_${today()}.csv`, C.toCsv(state), 'text/csv;charset=utf-8'),
   restore() { // 今の記録（読めなかったものも含む）を残してから入れ替える
     const s = cur.restore; let raw;

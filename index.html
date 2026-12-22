@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-Dh7WQ1UW8JG3x4MDBUD5/GISlUMjbwSP9J7p199xY2k=' 'sha256-A/xG2kzGKiDPATi8uuqgjxnQDLp5Vwf3OTXnL6EPfRU='; base-uri 'none'; form-action https://script.google.com https://script.googleusercontent.com https://accounts.google.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-Dh7WQ1UW8JG3x4MDBUD5/GISlUMjbwSP9J7p199xY2k=' 'sha256-f7mYnVFIxGNQRKe4j+QGMQp1qWUrdMsayKxdtUPX1Oo='; base-uri 'none'; form-action https://script.google.com https://script.googleusercontent.com https://accounts.google.com">
 <title>A区 開花調査（試作）</title>
 <style>
 :root{color-scheme:light;--g:#2E7D52;--gd:#246A44;--r:#C8323F;--bg:#F4F7F3;--line:#D9E2DB;--in:#C9D6CD;--t:#17241D;--s:#4F5E55}
@@ -482,7 +482,7 @@ const VIEWS = {
     const secs = done.map(e => e.sec).filter(s => s > 0 && s <= 600).sort((a, b) => a - b), mid = secs.length ? secs[secs.length >> 1] : 0, no = o.newFrom ? ['①', '②', '③'] : ['', '①', '②'];
     const box = (id, t, at, text) => `<section class="card"><h3>${t}</h3><p>シートの <b>${at}</b> のマスを選んで貼り付け</p><button class="pri" data-a="copy" data-id="${id}">コピーする</button> <span id="c-${id}" class="sub"></span><textarea id="${id}" readonly style="margin-top:8px;min-height:64px">\n${esc(text)}</textarea></section>`;
     const url = target(), ready = done.length || o.newFrom;
-    const send = `<section class="card"><h3>シートへ送る</h3>${state.sample ? '<p>見本の値は送れません。</p>' : !ready ? '<p>送る記録がまだありません。</p>' : url ? `<p>記録した${done.length}花房${o.newFrom ? `と、新しい花房${o.news.length}行` : ''}を送ります。次に開くシート側の画面で、中身を確かめて「書き込む」を押すまで、シートは変わりません。</p>
+    const send = `<section class="card"><h3>シートへ送る</h3>${state.sample ? '<p>見本の値は送れません。</p>' : !ready ? '<p>送る記録がまだありません。</p>' : url ? `<p>記録した${done.length}花房${o.newFrom ? `と、新しい花房${o.news.length}行` : ''}を送ります。シート側の画面が開いて、そのまま書き込みます。前回より減る花房や、同じ日の記録を書き直す花房があるときだけ、中身を見せるので、確かめて「記録する」を押してください。</p>
       <form method="post" action="${esc(url)}" target="_blank" rel="noopener"><input type="hidden" name="data" value="${esc(C.payload(state))}"><button class="key">シートへ送る</button></form><p class="sub">シート側の画面が開かない、または貼り付けの欄が出たときは、<button data-a="copydata">データをコピー</button> <span id="c-data"></span></p>` : '<p>送り先がまだ決まっていません。「データ」の画面で、送り先を入れてください。</p>'}</section>`;
     return `<h2>シートへ戻す</h2>${state.sample ? '<div class="issue bad-t">見本の値です。本物のシートには貼らないでください。</div>' : ''}
       ${left || sk.length ? `<div class="issue warn">まだ見ていない花房が${left + sk.length}あります${sk.length ? `（あとで：${esc(sk.map(title).join('、'))}）` : ''}。その行は、コピーした時のままです。</div>` : '<div class="issue ok">見ていない花房はありません。</div>'}

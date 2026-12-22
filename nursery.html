@@ -224,8 +224,9 @@ button.key.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom))
 
   /* ---------- 声でまとめて入れた文の読み取り ----------
    * 推測で埋めない：数が合わない、読めない言葉が混じる、同じ項目が2回あるときは断って言い直してもらう */
+  // 電解水・電解：「展開数」の実地の聞き違い（2026-12-22 の試しで、読めない字の番号から分かった）
   const VOICE_LABELS = {
-    unfolded: ['展開数', '展開', '転回', '天海', '天界', '店解', 'てんかい', 'テンカイ'], leaves: ['葉の枚数', '葉枚数', 'は枚数', 'はまいすう', '歯枚数', '派枚数', '葉数', '枚数', '葉', '歯'],
+    unfolded: ['展開数', '展開', '転回', '天海', '天界', '店解', 'てんかい', 'テンカイ', '電解水', '電解数', '電解', 'でんかい', 'デンカイ', 'てんかいすう', 'テンカイスウ'], leaves: ['葉の枚数', '葉枚数', 'は枚数', 'はまいすう', '歯枚数', '派枚数', '葉数', '枚数', '葉', '歯'],
     len: ['小葉の長さ', '葉の長さ', '小葉長', '葉長', '長さ', 'ながさ', '中さ'], wid: ['小葉の幅', '葉の幅', '小葉幅', '葉幅', '幅', 'はば', 'ハバ'],
     crown: ['クラウン径', 'クラウンけい', 'クラウン', 'くらうん', 'グラウン', 'クラン'],
   };
@@ -253,7 +254,7 @@ button.key.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom))
       m = /^(?:[\s、。,・]+|ミリメートル|ミリ|mm|枚|えーと|えっと|です)/.exec(rest);
       if (m) { i += m[0].length; continue; }
       const l = LABEL_LIST.find(([w]) => rest.startsWith(w));
-      if (l) { tokens.push({ f: l[1] }); i += l[0].length; continue; }
+      if (l) { tokens.push({ f: l[1] }); i += l[0].length; const m2 = /^\s*(?:数|すう|スウ)/.exec(s.slice(i)); if (m2) i += m2[0].length; continue; } // 「転回数」「天界 数」：聞き違いの後ろに残る「数」は項目名の一部として読み飛ばす
       if (tokens.length && tokens[tokens.length - 1].f && /^[はが]/.test(rest)) { i++; continue; } // 「幅は29」
       unread.push(rest[0]); i++;
     }

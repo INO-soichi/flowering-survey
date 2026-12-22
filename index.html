@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-YEjlHP9N/OplkC8cjTdHSaqJM8K0xBo/CDbtYXntQmo=' 'sha256-PiS7+xy/SzB0MSdVr0tCgtu83sXZu+SRWVfhYHKnbNk='; base-uri 'none'; form-action https://script.google.com https://script.googleusercontent.com https://accounts.google.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-I9RaURp7TfcFy1oNzoYEqGCYRZT91BPLQ1X+FADbgzw=' 'sha256-A/xG2kzGKiDPATi8uuqgjxnQDLp5Vwf3OTXnL6EPfRU='; base-uri 'none'; form-action https://script.google.com https://script.googleusercontent.com https://accounts.google.com">
 <title>A区 開花調査（試作）</title>
 <style>
 :root{color-scheme:light;--g:#2E7D52;--gd:#246A44;--r:#C8323F;--bg:#F4F7F3;--line:#D9E2DB;--in:#C9D6CD;--t:#17241D;--s:#4F5E55}
@@ -259,10 +259,10 @@ textarea{width:100%;min-height:110px;border:1px solid var(--in);border-radius:12
     const { tokens, unread } = tokenize(t), hasNum = tokens.some(k => k.v !== undefined);
     if (unread && !hasNum) { // 周りの話し声は聞き流す。ただし項目の名前で始まる文は、数を言ったはずなので知らせる
       const named = DICT.find(([w, x]) => x.f && flat.startsWith(w));
-      return named ? { ...keep, msg: `「${t}」の数を読めません。${LABEL[named[1].f]}を、もう一度` } : { ...keep, ignored: true };
+      return named ? { ...keep, msg: `「${t}」の数を読めません。${LABEL[named[1].f]}を、もう一度`, unreadable: true } : { ...keep, ignored: true };
     }
     if (!tokens.length) return { ...keep, ignored: true };
-    if (unread) return { ...keep, msg: `「${t}」を読めません。もう一度` };
+    if (unread) return { ...keep, msg: `「${t}」を読めません。もう一度`, unreadable: true };
     if (!keep.wait && tokens[0].v !== undefined) { // 名前のない数：直前の数が割れて届いたおそれ（12→1と2）。直前の値も信用しない
       if (keep.last && !NOT_NUM.includes(keep.last) && tokens.every(k => k.v !== undefined)) return { ...keep, clear: keep.last, wait: keep.last, last: null, msg: `数が2つ聞こえました。${LABEL[keep.last]}の数を、もう一度` };
       return { ...keep, msg: '先に項目の名前を言ってください' };
@@ -284,11 +284,20 @@ textarea{width:100%;min-height:110px;border:1px solid var(--in);border-radius:12
   }
   const NOT_NUM = ['state', 'memo1', 'memo']; // 数ではないので、後から届いた数で消さない
   /* 音声認識の候補（同じ声の聞き違い）から、読める文を選ぶ。どれも読めなければ1番目 */
+  /* 聞き取りの候補（最大5つ）。ふだんは1番目の候補だけを使う（命令・移動・取り消し・数の割れ・断りもそのまま）。
+   * 1番目に読めない字が混じったときだけ、数の並びが1番目と同じで、そのまま読める下の候補を使う（「葵2」→「青2」）。
+   * 1番目に数字が無い（「青酸」→「青3」）ときも使うが、alt を付けて、入った値を声で言わせる */
+  const digits = x => (String(x).normalize('NFKC').match(/\d+(?:\.\d+)?/g) || []).join(' ');
   function pickAlt(st, texts) {
-    const list = texts.filter(Boolean), res = list.map(x => voiceStep(st, x));
-    const ok = res.findIndex((r, i) => !r.msg && !r.ignored && (i === 0 || (!r.cmd && !r.jump && !r.clear)) && (r.set.length || r.cmd || r.jump || r.memo1 || r.memo || r.clear || r.wait !== (st.wait || null))); // 保存・移動・取り消しは1番目の候補だけ
-    const i = ok >= 0 ? ok : Math.max(0, res.findIndex((r, j) => !r.ignored && (j === 0 || (!r.cmd && !r.jump && !r.clear))));
-    return { text: list[i] || '', step: res[i] || voiceStep(st, '') };
+    const list = texts.filter(Boolean), first = voiceStep(st, list[0] || '');
+    if (first.unreadable) {
+      for (const x of list.slice(1)) {
+        const r = voiceStep(st, x);
+        const same = !!digits(list[0]) && digits(x) === digits(list[0]); // 1番目に数字（0-9）が無ければ、漢数字などで食い違うおそれがあるので、いつも声で確かめる
+        if ((same || !digits(list[0])) && !r.msg && !r.ignored && !r.cmd && !r.jump && !r.clear && (r.set.length || r.memo1 || r.memo)) return { text: x, step: same ? r : { ...r, alt: true } };
+      }
+    }
+    return { text: list[0] || '', step: first };
   }
   const addMemo1 = (memo, m1) => [...(memo || '').split('、').filter(x => x.trim() && !/^1果 /.test(x.trim())), m1].join('、');
 
@@ -560,7 +569,9 @@ const hush = () => { talkNo++; mic.talk = false; synth?.cancel(); }; // 花房�
 let talkNo = 0; // 読み上げの間は聞かない。終わったら、また聞く
 function micSay(text) { micDrop(); mic.talk = true; const n = ++talkNo; say(text, () => { if (n !== talkNo) return; mic.talk = false; mic.cue = true; micHear(); }); }
 function micText(texts) {
-  const { text, step: s } = C.pickAlt({ wait: cur.wait, last: cur.prev }, [].concat(texts)), d = cur.d;
+  let pick = C.pickAlt({ wait: cur.wait, last: cur.prev }, [].concat(texts));
+  if (pick.step.alt && !(ui.read && voiceJa())) pick = C.pickAlt({ wait: cur.wait, last: cur.prev }, [].concat(texts).slice(0, 1)); // 声で確かめられないときは、下の候補で数を補わない
+  const { text, step: s } = pick, d = cur.d;
   cur.last = text; if (s.ignored) return render();
   cur.wait = s.wait; cur.prev = s.last; cur.smsg = s.msg; cur.arm = '';
   if (s.jump) return jump(s.jump);
@@ -586,8 +597,8 @@ function micText(texts) {
   cur.issues = big; cur.shown = ''; render();
   const said = s.set.map(x => (x.f === 'state' ? x.v : C.TODAY.includes(x.f) ? `${C.LABEL[x.f]}${x.v}` : `${x.f === 'thin' ? '摘んだ花' : x.f === 'other' ? '取り残し' : C.LABEL[x.f]}プラス${x.v}、累計${v[x.f]}`));
   const got = s.set.length || s.memo1 || s.memo || s.clear || s.wait !== null;
-  if (s.msg || big.length || !ui.quiet) { // 静かにする設定でなければ、これまでどおり読み上げる
-    const out = [s.msg, ...(ui.quiet ? [] : said), ui.quiet ? '' : s.memo1 || '', ...big.map(i => i.msg), !ui.quiet && (s.set.length || s.memo1) && !all.length ? `そろいました${d.colored === '' && v.state !== 'つぼみ' && v.state !== '収穫が終わった' ? '。色づいた果実は0' : ''}` : ''].filter(Boolean).join('。');
+  if (s.msg || big.length || !ui.quiet || s.alt) { // 下の候補から数を補ったときは、入った値を声で確かめる // 静かにする設定でなければ、これまでどおり読み上げる
+    const out = [s.msg, ...(ui.quiet && !s.alt ? [] : said), ui.quiet ? '' : s.memo1 || '', ...big.map(i => i.msg), !ui.quiet && (s.set.length || s.memo1) && !all.length ? `そろいました${d.colored === '' && v.state !== 'つぼみ' && v.state !== '収穫が終わった' ? '。色づいた果実は0' : ''}` : ''].filter(Boolean).join('。');
     if (out) return micSay(out);
   }
   if (got) beep((s.set.length || s.memo1 || s.memo) && !all.length && !cur.wait ? 'all' : 'ok');

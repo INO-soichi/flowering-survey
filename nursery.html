@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>育苗 生育調査（試作）</title>
+<style>
+:root{color-scheme:light;--g:#2E7D52;--gd:#246A44;--r:#C8323F;--bg:#F4F7F3;--line:#D9E2DB;--in:#C9D6CD;--t:#17241D;--s:#4F5E55}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:16px/1.6 'Noto Sans JP',system-ui,sans-serif;font-variant-numeric:tabular-nums;padding-bottom:88px}
+main,header>div{max-width:720px;margin:auto;padding:0 16px}
+header{background:#fff;border-bottom:1px solid var(--line);padding:10px 0;margin-bottom:16px}
+header>div{display:flex;align-items:center;gap:10px}
+.mark{background:var(--r);color:#fff;font-weight:700;border-radius:8px;width:34px;height:34px;display:grid;place-items:center}
+h1{font-size:17px;margin:0;line-height:1.3}h1 small{display:block;font-size:13px;font-weight:400;color:var(--s)}
+h2{font-size:22px;margin:0 0 12px}h3{font-size:17px;margin:0 0 8px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.sub{font-size:13px;color:var(--s)}
+button{min-height:48px;border-radius:12px;font:700 15px/1.3 inherit;font-family:inherit;padding:8px 16px;border:1px solid var(--in);background:#fff;color:var(--g);cursor:pointer}
+button.pri{background:var(--g);border-color:var(--g);color:#fff}button.pri:active{background:var(--gd)}
+button.key{background:var(--r);border-color:var(--r);color:#fff;width:100%;min-height:56px;font-size:17px}
+button[aria-pressed=true]{background:#E2F0E6;border-color:var(--g);color:#22663F}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #1B568F;outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>.grow{flex:1 1 130px}
+label{display:block;font-weight:700;font-size:15px;margin-bottom:4px}
+input,select{width:100%;min-height:48px;border:1px solid var(--in);border-radius:12px;padding:8px 12px;font:16px inherit;font-family:inherit;font-size:16px;background:#fff;color:var(--t)}
+.field{margin-bottom:14px}.field input{font-size:22px;font-weight:700}.field input.bad{border:2px solid #9E2219}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.prev{font-size:13px;color:var(--s);font-weight:400}
+.tag{display:inline-block;font-size:13px;font-weight:700;border-radius:99px;padding:2px 10px;white-space:nowrap}
+.ok{color:#22663F;background:#E2F0E6}.warn{color:#7A4A00;background:#FFF1D6}.bad-t{color:#9E2219;background:#FBE3E1}.info{color:#1B568F;background:#E4EEF8}.none{color:#4F5E55;background:#ECEFEC}
+.issue{border-radius:12px;padding:12px;margin-bottom:10px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}.chips button{padding:6px 4px;min-width:0}
+.chips .done{background:#E2F0E6;color:#22663F}.chips .flag{background:#FFF1D6;color:#7A4A00}.chips .dead{background:#ECEFEC;color:#4F5E55;text-decoration:line-through}.chips .skipped{background:#E4EEF8;color:#1B568F}.chips [aria-current]{box-shadow:0 0 0 3px var(--g)}
+.bar{height:10px;background:#E6ECE7;border-radius:9px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--g)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{font-size:13px;color:var(--s)}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav button{border:0;flex:1;max-width:180px;color:var(--s);font-weight:400}nav button[aria-current]{color:var(--g);font-weight:700}
+button.key.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));box-shadow:0 0 0 6px #fff}.band{border-left:10px solid var(--b)}.name{display:inline-block;background:var(--b);color:#fff;border-radius:10px;padding:2px 14px}
+.heard{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0}.heard div{border:1px solid var(--line);border-radius:10px;padding:6px 2px;text-align:center;font-size:22px;font-weight:700;line-height:1.3;min-width:0}.heard small{display:block;font-size:11px;font-weight:400;color:var(--s)}.heard .bad{border:2px solid #9E2219}
+.big{font-size:34px;font-weight:700;line-height:1.2}
+</style>
+</head>
+<body>
+<header><div><span class="mark" aria-hidden="true">苺</span><h1>育苗 生育調査<small id="hd"></small></h1></div></header>
+<main id="app" aria-live="polite"></main>
+<nav id="nav" aria-label="メニュー"></nav>
+<script>/* 育苗 週次生育調査：計算と点検（画面から独立。通信しない） */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.SurveyCore = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const FIELDS = {
+    unfolded: { label: '展開数', unit: '枚', max: 60 },
+    leaves: { label: '葉枚数', unit: '枚', max: 60 },
+    len: { label: '小葉長', unit: 'mm', max: 200 },
+    wid: { label: '小葉幅', unit: 'mm', max: 200 },
+    crown: { label: 'クラウン径', unit: 'mm', max: 30 },
+  };
+  const CROWN_FROM_WEEK = 5;   // 順化中は5週目から測る
+  const CROWN_CONFIRM_MM = 15; // これを超えたら確かめる（到達目標は10mm）
+  const TARGET_MM = 10;
+  const DAY = 86400000;
+
+  /* ---------- 日付（時刻・時差の影響を受けないよう、年月日だけで計算） ---------- */
+  function dayNo(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    if (!m) return NaN;
+    const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    return new Date(t).toISOString().slice(0, 10) === s ? t / DAY : NaN;
+  }
+  const isDate = s => Number.isFinite(dayNo(s));
+  const daysBetween = (a, b) => dayNo(b) - dayNo(a);
+  const addDays = (s, n) => new Date((dayNo(s) + n) * DAY).toISOString().slice(0, 10);
+  const weekOf = (start, date) => Math.floor(daysBetween(start, date) / 7) + 1;
+
+  /* ---------- 入力の読み取り：空欄は null、読めないものは NaN ---------- */
+  function parseNum(v) {
+    if (v === null || v === undefined) return null;
+    const s = String(v).normalize('NFKC').replace(/[。､、,]/g, '.').trim();
+    if (s === '') return null;
+    return /^-?(\d+(\.\d*)?|\.\d+)$/.test(s) ? Number(s) : NaN;
+  }
+  const num = v => typeof v === 'number' && Number.isFinite(v);
+  const tidy = v => Math.round(v * 100) / 100;
+
+  /* ---------- 記録 ---------- */
+  const keyOf = (lotId, no, date) => [lotId, no, date].join('|');
+  const emptyState = () => ({ version: 1, lots: [], records: {} });
+
+  function historyOf(state, lotId, no, before) {
+    return Object.values(state.records)
+      .filter(r => r.lotId === lotId && r.no === no && (!before || r.date < before))
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+  function lastValue(hist, field) {
+    for (let i = hist.length - 1; i >= 0; i--) {
+      if (hist[i].alive !== false && num(hist[i][field])) return { value: hist[i][field], date: hist[i].date };
+    }
+    return null;
+  }
+  const laterOf = (state, lotId, no, after) =>
+    Object.values(state.records).filter(r => r.lotId === lotId && r.no === no && r.date > after).sort((a, b) => (a.date < b.date ? -1 : 1));
+  function firstValue(later, field) {
+    const r = later.find(x => x.alive !== false && num(x[field]));
+    return r ? { value: r[field], date: r.date } : null;
+  }
+  const deadBefore = (state, lotId, no, date) => historyOf(state, lotId, no, date).some(r => r.alive === false);
+  const isPotted = (lot, date) => !!lot.potted && date >= lot.potted;
+  const needsCrown = (lot, date) => isPotted(lot, date) || weekOf(lot.start, date) >= CROWN_FROM_WEEK;
+
+  /* ---------- 1株の点検 ----------
+   * error：直すまで保存できない／warn：確かめて「このままで正しい」を押せば保存できる（印が残る） */
+  function checkEntry(entry, hist, lot, later = []) {
+    const out = [];
+    const add = (level, code, field, msg, suggest) =>
+      out.push({ level, code, field, msg, suggest: suggest === undefined ? null : tidy(suggest) });
+    if (entry.alive === false && later.some(r => r.alive !== false && !r.skipped)) {
+      add('error', 'dead_later', null, 'この日より後に、生きている株としての記録があります。枯れた日を確かめてください');
+    }
+    if (hist.some(r => r.alive === false)) add('error', 'dead_before', null, 'この株は前の調査で「枯れた」と記録されています。間違いなら、その日の記録を直してください');
+    if (entry.alive === false || entry.skipped) return out;
+
+    for (const [f, d] of Object.entries(FIELDS)) {
+      const v = entry[f];
+      if (v === null || v === undefined) {
+        if (f === 'crown' && (entry.crownLt1 || !needsCrown(lot, entry.date))) continue;
+        add('warn', 'missing_' + f, f, `${d.label}が空欄です`);
+        continue;
+      }
+      if (!num(v)) { add('error', 'nan_' + f, f, `${d.label}を数字で読めません`); continue; }
+      if (v <= 0) {
+        add('error', 'zero_' + f, f, f === 'crown' ? '0は入れず、読めないときは「1mm未満」を押してください' : `${d.label}が0以下です`);
+        continue;
+      }
+      const prev = lastValue(hist, f);
+      const next = firstValue(later, f);
+      const isLen = f === 'len' || f === 'wid' || f === 'crown';
+      const ref = prev || next, when = prev ? '前回' : '次の回'; // 過去の日を入れるときは、後の記録とも比べる
+      let slip = false;
+      if (isLen && ref) {
+        const near = x => x >= ref.value * 0.4 && x <= ref.value * 2.5;
+        if (v / ref.value >= 4 && near(v / 10)) { slip = true; add(v > d.max ? 'error' : 'warn', 'slip_' + f, f, `${d.label} ${v}mm は${when}（${ref.value}mm）の約${Math.round(v / ref.value)}倍です。今回か${when}の桁違いではありませんか`, v / 10); }
+        else if (v / ref.value <= 0.25 && near(v * 10)) { slip = true; add('warn', 'slip_' + f, f, `${d.label} ${v}mm は${when}（${ref.value}mm）よりかなり小さい値です。cmで入れていませんか`, v * 10); }
+      } else if ((f === 'len' || f === 'wid') && v < 10 && (isPotted(lot, entry.date) || !Number.isInteger(v * 2) || entry.unfolded >= 4)) {
+        slip = true; add('warn', 'unit_' + f, f, `${d.label} ${v}mm は小さすぎませんか。cmで入れていたら直してください`, v * 10);
+      }
+      if (f === 'crown' && !slip && v < 0.5) { slip = true; add('warn', 'unit_crown', f, `クラウン径 ${v}mm は小さすぎませんか。cmで入れていたら直してください`, v * 10); }
+      // 比べる記録がない初めてのクラウン径：1.4 が 14 になっても気づけるよう、太すぎる値を確かめる
+      const first = isPotted(lot, entry.date) ? 8 : 4;
+      if (f === 'crown' && !slip && !ref && v >= first && v <= CROWN_CONFIRM_MM) { slip = true; add('warn', 'first_crown', f, `初めてのクラウン径が ${v}mm です。小数点が抜けていませんか`, v / 10); }
+      if (slip) continue;
+      if (v > d.max) { add('error', 'max_' + f, f, `${d.label} ${v}${d.unit} はありえない大きさです`, isLen ? v / 10 : undefined); continue; }
+      if (f === 'crown' && v > CROWN_CONFIRM_MM) add('warn', 'big_crown', f, `クラウン径 ${v}mm は大きすぎませんか`, v / 10);
+      if ((f === 'unfolded' || f === 'leaves') && !Number.isInteger(v * 2)) add('error', 'half_' + f, f, `${d.label}は0.5枚きざみで入れてください`);
+      if (f === 'unfolded' && prev) {
+        const weeks = Math.max(1, daysBetween(prev.date, entry.date) / 7);
+        if (v < prev.value) add('warn', 'unfolded_down', f, `展開数は累積なので減りません（前回 ${prev.value}枚）。今回か前回の数え違いです`);
+        else if ((v - prev.value) / weeks > 2.5) add('warn', 'unfolded_jump', f, `展開数が前回（${prev.value}枚）から増えすぎています`);
+      }
+      if (f === 'unfolded' && next && v > next.value) add('warn', 'unfolded_over_next', f, `後の調査（${next.value}枚）より展開数が多くなっています。累積なので、どちらかの数え違いです`);
+      if (f === 'crown' && prev && prev.value - v > Math.max(0.5, prev.value * 0.15)) {
+        add('warn', 'crown_down', f, `クラウン径が前回（${prev.value}mm）より細くなっています。測る位置を確かめてください`);
+      }
+    }
+    const L = entry.len, W = entry.wid;
+    if (num(L) && num(W) && L > 0 && W > 0 && Math.max(L, W) / Math.min(L, W) >= 2.5 && !out.some(i => i.field === 'len' || i.field === 'wid')) {
+      add('warn', 'shape', 'wid', `小葉の長さ（${L}mm）と幅（${W}mm）が違いすぎませんか。聞き違いや入れる欄の間違いかもしれません`);
+    }
+    if (entry.crownLt1 && num(entry.crown)) add('error', 'lt1_both', 'crown', '「1mm未満」と数字の両方が入っています');
+    if (entry.crownLt1) {
+      const p = lastValue(hist, 'crown');
+      if (p && p.value >= 1.5) add('warn', 'crown_down', 'crown', `前回は${p.value}mmでした。「1mm未満」で合っていますか`);
+    }
+    if (num(entry.leaves) && num(entry.unfolded) && entry.leaves > entry.unfolded) {
+      add('warn', 'leaves_over', 'leaves', '葉枚数が展開数（累積）より多くなっています');
+    }
+    const last = hist.filter(r => r.alive !== false && !r.skipped).pop();
+    if (last && ['unfolded', 'leaves', 'len', 'wid'].every(f => num(entry[f]) && entry[f] === last[f]) &&
+        (entry.crown ?? null) === (last.crown ?? null) && !!entry.crownLt1 === !!last.crownLt1) {
+      add('warn', 'same_as_prev', null, '全部の値が前回と同じです。前回の値を写していませんか');
+    }
+    return out;
+  }
+
+  /* ---------- 1回の調査全体の点検 ---------- */
+  function surveyStatus(state, lot, date) {
+    const rows = lot.plants.filter(p => !p.from || p.from <= date).filter(p => !p.until || date < p.until).map(p => {
+      const rec = state.records[keyOf(lot.id, p.no, date)] || null;
+      const dead = deadBefore(state, lot.id, p.no, date);
+      return { no: p.no, size: p.size || null, rec, state: rec && rec.alive !== false && !rec.skipped ? 'done' : dead || (rec && rec.alive === false) ? 'dead' : rec ? 'skipped' : 'todo' };
+    });
+    const warnings = [];
+    const changes = [];
+    for (const r of rows) {
+      if (r.state !== 'done' || !num(r.rec.crown)) continue;
+      const p = lastValue(historyOf(state, lot.id, r.no, date), 'crown');
+      if (p) changes.push(r.rec.crown / p.value - 1);
+    }
+    const mid = median(changes);
+    if (changes.length >= 4 && mid <= -0.1) {
+      warnings.push(`クラウン径が全体に細くなっています（真ん中の株で${Math.round(mid * 100)}%）。ノギスの0点と測る位置を確かめてください`);
+    }
+    return {
+      rows, warnings,
+      todo: rows.filter(r => r.state === 'todo').map(r => r.no),
+      skipped: rows.filter(r => r.state === 'skipped').map(r => r.no),
+      flagged: rows.filter(r => r.rec && r.rec.confirmed && r.rec.confirmed.length).map(r => ({ no: r.no, codes: r.rec.confirmed })),
+    };
+  }
+
+  /* ---------- 株の呼び名 ---------- 記録とCSVの株番号（no）は変えず、表示だけ分かりやすくする */
+  function shortOf(lot, no) {
+    const p = lot.plants.find(x => x.no === no);
+    if (!p || !p.size) return no;
+    const base = n => n.replace(/[a-z]$/, '');
+    const same = [...new Set(lot.plants.filter(x => x.size === p.size).map(x => base(x.no)))];
+    return `${p.size}-${same.indexOf(base(no)) + 1}${no.slice(base(no).length)}`; // 差し替えた株は 大-2b
+  }
+  const labelOf = (lot, no) => { const s = shortOf(lot, no); return s === no ? `${lot.name}-${no}` : `${lot.name} ${s}`; };
+
+  /* ---------- 声でまとめて入れた文の読み取り ----------
+   * 推測で埋めない：数が合わない、読めない言葉が混じる、同じ項目が2回あるときは断って言い直してもらう */
+  const VOICE_LABELS = {
+    unfolded: ['展開数', '展開', '転回', '天海', '天界', '店解', 'てんかい', 'テンカイ'], leaves: ['葉の枚数', '葉枚数', 'は枚数', 'はまいすう', '歯枚数', '派枚数', '葉数', '枚数', '葉', '歯'],
+    len: ['小葉の長さ', '葉の長さ', '小葉長', '葉長', '長さ', 'ながさ', '中さ'], wid: ['小葉の幅', '葉の幅', '小葉幅', '葉幅', '幅', 'はば', 'ハバ'],
+    crown: ['クラウン径', 'クラウンけい', 'クラウン', 'くらうん', 'グラウン', 'クラン'],
+  };
+  const LABEL_LIST = Object.entries(VOICE_LABELS).flatMap(([f, ws]) => ws.map(w => [w, f])).sort((a, b) => b[0].length - a[0].length);
+  const failMsg = msg => ({ ok: false, msg });
+  function readVoice(text) {
+    const D = '〇一二三四五六七八九', fail = failMsg;
+    const s = String(text).normalize('NFKC').toLowerCase()
+      .replace(/([一二三四五六七八九]?)十([一二三四五六七八九]?)/g, (_, a, b) => ` ${(a ? D.indexOf(a) : 1) * 10 + (b ? D.indexOf(b) : 0)} `)
+      .replace(/[〇一二三四五六七八九]/g, c => ` ${D.indexOf(c)} `)
+      .replace(/(\d)\s*(?:点|てん)\s*(\d)/g, '$1.$2')
+      .replace(/(\d+)\s*枚?\s*半/g, '$1.5')
+      .replace(/[.。]\s*$/, '');
+    const tokens = [], unread = [];
+    for (let i = 0; i < s.length;) {
+      const rest = s.slice(i);
+      let m = /^(?:1\s*(?:mm|ミリメートル|ミリ)?\s*)?未満/.exec(rest);
+      if (m) { tokens.push({ lt1: true }); i += m[0].length; continue; }
+      if (/^\d+(?:\.\d+)?(?:\s*(?:mm|ミリメートル|ミリ))?未満/.test(rest)) return fail('「未満」は「1ミリ未満」だけで使えます');
+      m = /^\d+(?:\.\d+)?/.exec(rest);
+      if (m) { tokens.push({ v: Number(m[0]) }); i += m[0].length; continue; }
+      m = /^(?:[\s、。,・]+|ミリメートル|ミリ|mm|枚|えーと|えっと|です)/.exec(rest);
+      if (m) { i += m[0].length; continue; }
+      const l = LABEL_LIST.find(([w]) => rest.startsWith(w));
+      if (l) { tokens.push({ f: l[1] }); i += l[0].length; continue; }
+      if (tokens.length && tokens[tokens.length - 1].f && /^[はが]/.test(rest)) { i++; continue; } // 「幅は29」
+      unread.push(rest[0]); i++;
+    }
+    return { ok: true, tokens, unread: unread.join('') };
+  }
+  function parseVoice(text, crownNeeded) {
+    const fail = failMsg, r = readVoice(text);
+    if (!r.ok) return r;
+    const { tokens, unread } = r;
+    if (unread) return fail(`「${unread}」を読めません。もう一度言ってください`);
+    const isVal = t => t && (t.lt1 || t.v !== undefined), values = {};
+    let lt1 = false;
+    const put = (f, t) => { if (!t.lt1) values[f] = t.v; else if (f === 'crown') lt1 = true; else return false; return true; };
+    // 「5 5 28 29 クラウン6.2」：最後だけ名前を付けた言い方
+    const tail = tokens.length === 6 && tokens[4].f === 'crown' && [0, 1, 2, 3, 5].every(i => isVal(tokens[i]));
+    if (tail) tokens.splice(4, 1);
+    else if (tokens.some(t => t.f)) {
+      const seen = new Set();
+      for (let i = 0; i < tokens.length; i += 2) {
+        const f = tokens[i].f, t = tokens[i + 1];
+        if (!f || !isVal(t)) return fail('項目の名前と数の組が合いません。「幅 29」のように言ってください');
+        if (seen.has(f)) return fail(`${FIELDS[f].label}が2回入っています。もう一度言ってください`);
+        seen.add(f);
+        if (!put(f, t)) return fail('「1mm未満」はクラウン径だけで使えます');
+      }
+      return { ok: true, values, lt1 };
+    }
+    const order = ['unfolded', 'leaves', 'len', 'wid', 'crown'], n = tokens.length;
+    if (!n) return fail('数が入っていません');
+    // クラウン径を測らない週は4個だけ。5個も許すと、数の割れ（13→1と3）を見逃す
+    if (!tail && n !== (crownNeeded ? 5 : 4)) return fail(`数が${n}個です。${crownNeeded ? '5個を続けて言ってください' : '4個を続けて言ってください。クラウン径も測ったら、最後に「クラウン 1.2」と足してください'}`);
+    for (let i = 0; i < n; i++) if (!put(order[i], tokens[i])) return fail('「1mm未満」は最後のクラウン径だけで使えます');
+    return { ok: true, values, lt1 };
+  }
+
+  /* ---------- 測るたびに1項目ずつ言う ----------
+   * 「展開数」……「4」のように間が空いても、次の数を待つ。wait＝名前だけ聞いて数を待っている項目、last＝直前に入れた項目。
+   * 1回に聞き取った文ごとに判断し、一部でも怪しければその文では何も入れない */
+  const KANA = { いち: 1, に: 2, さん: 3, よん: 4, ご: 5, ろく: 6, なな: 7, はち: 8, きゅう: 9, じゅう: 10 };
+  const COMMANDS = [['next', /^(次|つぎ|保存)(へ|です)?$/], ['ok', /^(このままで)?正しい(です)?$/], ['undo', /^(取り?消し|やり直し|やりなおし)(て|です)?$/]];
+  function voiceStep(st, text) {
+    const keep = { wait: st.wait || null, last: st.last || null, set: [], clear: null, cmd: null, msg: '', ignored: false };
+    let t = String(text).normalize('NFKC').replace(/[\s、。・,]+/g, ' ').trim();
+    const cmd = COMMANDS.find(([, re]) => re.test(t.replace(/ /g, '')));
+    if (cmd) {
+      if (cmd[0] !== 'undo') return keep.wait ? { ...keep, msg: `${FIELDS[keep.wait].label}の数がまだです` } : { ...keep, cmd: cmd[0] };
+      return keep.wait ? { ...keep, wait: null, msg: '取り消しました' }
+        : keep.last ? { ...keep, clear: keep.last, wait: keep.last, last: null, msg: `${FIELDS[keep.last].label}を、もう一度` } : { ...keep, msg: '取り消す値がありません' };
+    }
+    // ひらがなの数は、数を待っているとき、または項目名のすぐ後だけ読む
+    const kana = Object.keys(KANA).join('|');
+    if (keep.wait) t = t.replace(new RegExp(`^(${kana})$`), (_, k) => KANA[k]);
+    t = t.replace(new RegExp(`(数|葉|長さ|幅|径|クラウン) ?(${kana})$`), (_, a, k) => `${a} ${KANA[k]}`);
+    const r = readVoice(t);
+    if (!r.ok) return { ...keep, msg: r.msg };
+    const { tokens, unread } = r;
+    if (!tokens.length && !/点|てん/.test(unread)) return { ...keep, ignored: true }; // 周りの話し声
+    const isNum = k => k && (k.lt1 || k.v !== undefined);
+    if (unread || (!keep.wait && isNum(tokens[0]))) {
+      // 名前のない数：直前の数が割れて届いたおそれ（28→2と8、6.2→6と点2）。直前の値も信用しない
+      if (keep.last && !keep.wait && !tokens.some(k => k.f)) return { ...keep, clear: keep.last, wait: keep.last, last: null, msg: `数が2つ聞こえました。${FIELDS[keep.last].label}の数を、もう一度` };
+      return { ...keep, msg: unread ? `「${t}」を読めません。もう一度` : '先に項目の名前を言ってください', unreadable: !!unread };
+    }
+    // 数を待っているときに、別の項目の名前だけが届いた：黙って待つ項目を替えない（聞き違いで、待っている数を取り違えないため）
+    if (keep.wait && tokens.every(k => k.f) && tokens.some(k => k.f !== keep.wait)) return { ...keep, msg: `${FIELDS[keep.wait].label}の数がまだです。数を言うか、取り消し、と言ってください` };
+    let wait = keep.wait, last = keep.last; const set = [];
+    for (const k of tokens) {
+      if (k.f) {
+        if (wait && set.length) return { ...keep, msg: '項目の名前と数の組が合いません。もう一度' };
+        wait = k.f; continue;
+      }
+      if (!wait) return { ...keep, msg: '項目の名前と数の組が合いません。もう一度' };
+      if (k.lt1 && wait !== 'crown') return { ...keep, msg: '「1mm未満」はクラウン径だけで使えます' };
+      if (set.some(x => x.f === wait)) return { ...keep, msg: `${FIELDS[wait].label}が2回入っています。もう一度` };
+      set.push(k.lt1 ? { f: wait, lt1: true } : { f: wait, v: k.v }); last = wait; wait = null;
+    }
+    return { ...keep, wait, last, set };
+  }
+  /* 聞き取りの候補（最大5つ）。ふだんは1番目の候補だけを使う（命令・取り消し・数の割れ・断りもそのまま）。
+   * 1番目に読めない字が混じったときだけ、数の並びが1番目と同じで、そのまま読める下の候補を使う（「派枚数4」→「葉枚数4」）。 */
+  const digits = x => (String(x).normalize('NFKC').match(/\d+(?:\.\d+)?/g) || []).join(' ');
+  function pickAlt(st, texts) {
+    const list = texts.filter(Boolean), first = voiceStep(st, list[0] || '');
+    if (first.unreadable) {
+      for (const x of list.slice(1)) {
+        const r = voiceStep(st, x);
+        const same = !!digits(list[0]) && digits(x) === digits(list[0]); // 1番目に数字（0-9）が無ければ、漢数字などで食い違うおそれがあるので、いつも声で確かめる // 1番目に数字が無い（「長さ二重」など）ときも使うが、入った値を声で確かめる
+        if ((same || !digits(list[0])) && !r.msg && !r.ignored && !r.cmd && !r.clear && r.set.length) return { text: x, step: same ? r : { ...r, alt: true } };
+      }
+    }
+    return { text: list[0] || '', step: first };
+  }
+
+  /* ---------- 1株にかかった時間 ---------- 声と手入力を比べる。10分を超えた株は中断とみなして数えない */
+  function timing(state, lotId, date) {
+    const of = by => {
+      const a = Object.values(state.records).filter(r => r.lotId === lotId && r.date === date && r.by === by && num(r.sec) && r.sec > 0 && r.sec <= 600).map(r => r.sec);
+      return { n: a.length, sec: a.length ? Math.round(median(a)) : null };
+    };
+    return { voice: of('voice'), hand: of('hand') };
+  }
+
+  /* ---------- 集計 ---------- */
+  function median(a) {
+    if (!a.length) return null;
+    const s = a.slice().sort((x, y) => x - y), m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  const mean = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+
+  /* クラウン径は「1mm未満」を除くと平均が大きく出るので、順位で決まる中央値にして含める */
+  function crownMedian(recs) {
+    const vals = recs.filter(r => r.crownLt1 || num(r.crown)).map(r => (r.crownLt1 ? -1 : r.crown)).sort((a, b) => a - b);
+    if (!vals.length) return { n: 0, value: null, lt1: 0, text: '—' };
+    const lt1 = vals.filter(v => v === -1).length, m = vals.length >> 1;
+    const pair = vals.length % 2 ? [vals[m]] : [vals[m - 1], vals[m]];
+    if (pair.includes(-1)) return { n: vals.length, value: null, lt1, text: pair.every(v => v === -1) ? '1未満' : '1前後' };
+    return { n: vals.length, value: mean(pair), lt1, text: mean(pair).toFixed(1) };
+  }
+  function surveyDates(state, lotId) {
+    return [...new Set(Object.values(state.records).filter(r => r.lotId === lotId).map(r => r.date))].sort();
+  }
+  function summary(state, lot, date) {
+    const st = surveyStatus(state, lot, date);
+    const live = st.rows.filter(r => r.state === 'done').map(r => r.rec);
+    const avg = f => { const a = live.map(r => r[f]).filter(num); return { n: a.length, value: mean(a) }; };
+    const first = lot.plants.filter(p => !p.from); // 途中で替えた株は生存率に入れない
+    const dead = first.filter(p => Object.values(state.records).some(r => r.lotId === lot.id && r.no === p.no && r.alive === false && r.date <= date)).length;
+    return {
+      date, week: weekOf(lot.start, date), measured: live.length, todo: st.todo.length,
+      unfolded: avg('unfolded'), leaves: avg('leaves'), len: avg('len'), wid: avg('wid'), crown: crownMedian(live),
+      alive: first.length - dead, planted: first.length, survival: first.length ? (first.length - dead) / first.length : null,
+    };
+  }
+
+  /* ---------- 鉢上げ後、ロットの8割がクラウン径10mmに届くまでの日数（参考） ----------
+   * 既存の手順書の式：株ごとの実効速度＝(最後−0日目)÷日数、必要日数＝(10−0日目)÷速度、
+   * 8割の日数＝実測の80%点と「平均＋0.84×標準偏差」の大きい方。減速は0・15・30%。 */
+  function quantile(a, q) {
+    const s = a.slice().sort((x, y) => x - y), p = (s.length - 1) * q, i = Math.floor(p), hi = s[Math.min(i + 1, s.length - 1)];
+    return p === i ? s[i] : s[i] + (hi - s[i]) * (p - i);
+  }
+  function days80(need) {
+    const emp = quantile(need, 0.8);
+    if (!need.every(Number.isFinite)) return emp;
+    const m = mean(need), sd = need.length > 1 ? Math.sqrt(need.reduce((s, x) => s + (x - m) ** 2, 0) / (need.length - 1)) : 0;
+    return Math.max(emp, m + 0.84 * sd);
+  }
+  function estimate10mm(state, lot) {
+    if (!lot.potted) return { ok: false, reason: '鉢上げ日が未登録です（順化中の太り方からは計算しません）' };
+    const recs = Object.values(state.records).filter(r => r.lotId === lot.id && r.date >= lot.potted && r.alive !== false && (num(r.crown) || r.crownLt1));
+    const dates = [...new Set(recs.map(r => r.date))].sort();
+    if (dates.length < 3 || daysBetween(dates[0], dates[dates.length - 1]) < 21) {
+      return { ok: false, reason: '鉢上げ後の調査が3回以上・21日以上たまると計算します' };
+    }
+    const day0 = dates[0], need = [], excluded = [];
+    // 測っている途中の日は使わない：0日目と両方測れた株が5株以上ある、いちばん新しい日を終点にする
+    const at = d => new Set(recs.filter(r => r.date === d).map(r => r.no)), start = at(day0);
+    const last = dates.filter(d => daysBetween(day0, d) >= 21 && [...at(d)].filter(no => start.has(no)).length >= 5).pop() || dates[dates.length - 1];
+    for (const p of lot.plants) {
+      if (Object.values(state.records).some(r => r.lotId === lot.id && r.no === p.no && r.alive === false)) continue;
+      const a = recs.find(r => r.no === p.no && r.date === day0), b = recs.find(r => r.no === p.no && r.date === last);
+      if (!a || !b) { excluded.push(p.no); continue; }
+      // 0日目が「1mm未満」の株は1mmとして計算する（必要日数は長めに出る）。除くと遅い株が抜け、早く届く見込みになる
+      const from = a.crownLt1 ? 1 : a.crown, to = b.crownLt1 ? 0 : b.crown;
+      const rate = (to - from) / daysBetween(day0, last);
+      need.push(from >= TARGET_MM ? 0 : rate > 0 ? (TARGET_MM - from) / rate : Infinity);
+    }
+    if (need.length < 5) return { ok: false, reason: `最初と最後の両方を測れた株が${need.length}株です（5株以上で計算します）`, excluded };
+    const base = days80(need);
+    if (!Number.isFinite(base)) return { ok: false, reason: '太っていない株が多く、届く日を計算できません', excluded };
+    return {
+      ok: true, day0, last, n: need.length, excluded, notGrowing: need.filter(x => x === Infinity).length,
+      cases: [0, 0.15, 0.3].map(s => { const d = Math.ceil(base / (1 - s) - 1e-9); return { slow: s, days: d, date: addDays(day0, d) }; }),
+    };
+  }
+
+  /* ---------- 書き出し ---------- */
+  const CSV_HEAD = ['plant', 'date', 'unfolded', 'crown_mm', 'leaf_len_mm', 'leaf_wid_mm', 'variety', 'lot', 'week', 'days_after_start', 'crown_lt1', 'leaves'];
+  function cell(v) {
+    if (v === null || v === undefined) return '';
+    let s = String(v);
+    if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function toCsv(state, opts) {
+    const skipSample = !(opts && opts.includeSample);
+    const rows = [CSV_HEAD];
+    for (const lot of state.lots) {
+      if (skipSample && lot.sample) continue;
+      Object.values(state.records)
+        .filter(r => r.lotId === lot.id && r.alive !== false && !r.skipped)
+        .sort((a, b) => (a.no === b.no ? (a.date < b.date ? -1 : 1) : a.no < b.no ? -1 : 1))
+        .forEach(r => rows.push([`${lot.variety}-${lot.name}-${r.no}`, r.date, r.unfolded, r.crown, r.len, r.wid, lot.variety, lot.name,
+          weekOf(lot.start, r.date), daysBetween(lot.start, r.date), r.crownLt1 ? 1 : 0, r.leaves]));
+    }
+    return rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+  }
+
+  /* ---------- バックアップの読み込み：形が違えば全体を断る ---------- */
+  function validateState(s) {
+    const bad = m => { throw new Error('読み込めません：' + m); };
+    if (!s || s.version !== 1 || !Array.isArray(s.lots) || !s.records || typeof s.records !== 'object' || Array.isArray(s.records)) bad('この画面のバックアップではありません');
+    const ids = new Map();
+    for (const l of s.lots) {
+      if (!l || typeof l.id !== 'string' || !l.id || l.id.includes('|') || ids.has(l.id)) bad('ロットのIDが不正です');
+      if (typeof l.variety !== 'string' || typeof l.name !== 'string' || !isDate(l.start) || (l.potted && (!isDate(l.potted) || l.potted < l.start)) || !Array.isArray(l.plants)) bad('ロットの内容が不正です');
+      const nos = new Set();
+      for (const p of l.plants) {
+        if (!p || typeof p.no !== 'string' || !/^[0-9A-Za-z]+$/.test(p.no) || nos.has(p.no)) bad('株番号が不正です');
+        if ((p.from && !isDate(p.from)) || (p.until && !isDate(p.until))) bad('株の期間が不正です');
+        nos.add(p.no);
+      }
+      ids.set(l.id, nos);
+    }
+    for (const [k, r] of Object.entries(s.records)) {
+      if (!r || !isDate(r.date) || k !== keyOf(r.lotId, r.no, r.date)) bad('記録の見出しが合いません');
+      if (!ids.has(r.lotId) || !ids.get(r.lotId).has(r.no)) bad('ロットにない株の記録があります');
+      if (r.date < s.lots.find(l => l.id === r.lotId).start) bad('順化開始日より前の記録があります');
+      for (const f of Object.keys(FIELDS)) if (r[f] !== null && r[f] !== undefined && !(num(r[f]) && r[f] > 0 && r[f] <= FIELDS[f].max)) bad(`${FIELDS[f].label}の値が不正です`);
+    }
+    return s;
+  }
+
+  return { FIELDS, TARGET_MM, isDate, daysBetween, addDays, weekOf, parseNum, keyOf, emptyState, historyOf, laterOf, lastValue, deadBefore, isPotted, needsCrown,
+    checkEntry, shortOf, labelOf, parseVoice, voiceStep, pickAlt, timing, surveyStatus, surveyDates, summary, crownMedian, median, days80, estimate10mm, toCsv, CSV_HEAD, validateState };
+});
+</script>
+<script>
+'use strict';
+const C = SurveyCore, KEY = 'nursery-survey-v1', PREV = KEY + '-before-restore', $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const jp = s => { const [y, m, d] = s.split('-'); return `${+m}/${+d}`; };
+const f1 = v => (v === null || v === undefined ? '—' : (Math.round(v * 10) / 10).toFixed(1));
+let lastRaw = null; // この画面が最後に読み書きした保存内容
+let state = C.emptyState(), saveError = '', view = 'home', cur = null, note = '';
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); lastRaw = raw; if (raw) state = C.validateState(JSON.parse(raw)); }
+  catch (e) { saveError = raw ? '前の記録を読めませんでした。上書きを防ぐため、保存を止めています。' : 'この開き方では記録を保存できません。画面を閉じると消えます。'; }
+}
+let warnText = '';
+const blocked = () => saveError.startsWith('前の記録');
+function save(next) { // 保存できたときだけ画面の記録を差し替える
+  if (blocked()) return false;
+  try {
+    if (localStorage.getItem(KEY) !== lastRaw) { // 別のタブで記録が進んだ：上書きせず読み直す
+      load(); view = 'home'; cur = null; note = '';
+      if (!saveError) warnText = '別の画面で記録が変わっていたので、今の操作は保存せずに読み直しました。もう一度入れてください。';
+      return false;
+    }
+    const raw = JSON.stringify(next); localStorage.setItem(KEY, raw); lastRaw = raw; saveError = '';
+  }
+  catch (e) { saveError = 'この端末に保存できませんでした。画面を閉じる前に「データ」からバックアップを保存してください。'; }
+  state = next; return true;
+}
+/* ロットの色：状態の色（緑・黄・赤）と紛れない4色。色だけでなく名前も必ず出す */
+const BAND = ['#1B568F', '#7B3F98', '#0F6E78', '#6B4A2B'];
+const band = l => `--b:${BAND[state.lots.findIndex(x => x.id === l.id) % BAND.length]}`;
+/* 画面の好み（声か手か、読み上げ）は記録と別に持つ */
+let ui = { mode: 'voice', read: true, quiet: true };
+try { const u = JSON.parse(localStorage.getItem(KEY + '-ui')); if (u) ui = { mode: u.mode === 'hand' ? 'hand' : 'voice', read: u.read !== false, quiet: u.quiet !== false, micOk: u.micOk === true }; } catch (e) { /* 既定のまま */ }
+const saveUi = () => { try { localStorage.setItem(KEY + '-ui', JSON.stringify(ui)); } catch (e) { /* 次に開くと既定に戻るだけ */ } };
+/* 読み上げは端末の中の日本語音声だけを使う（通信する音声は選ばない） */
+const synth = globalThis.speechSynthesis;
+const voiceJa = () => (synth ? synth.getVoices().find(v => v.localService && /^ja/i.test(v.lang)) : null);
+if (synth) { synth.getVoices(); synth.onvoiceschanged = () => { const e = document.querySelector('#novoice'); if (e && voiceJa()) e.textContent = ''; }; }
+function say(text, done) { // done：読み終わってから呼ぶ（自分の声をマイクで拾わないため）
+  const v = ui.read && voiceJa(); if (!v) { navigator.vibrate?.(60); done?.(); return; }
+  synth.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/mm/g, 'ミリ').replace(/cm/g, 'センチ')); u.voice = v; u.lang = 'ja-JP';
+  if (done) { let once = false; const f = () => { if (!once) { once = true; done(); } }; u.onend = u.onerror = f; setTimeout(f, 3000 + text.length * 300); }
+  synth.speak(u);
+}
+let actx = null;
+function beep(kind) { // ok：入った（短く1回）／all：そろった（高く2回）／ready：また聞いています（低く1回）
+  navigator.vibrate?.(kind === 'all' ? [40, 60, 40] : 30);
+  try {
+    actx = actx || new (globalThis.AudioContext || globalThis.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); // 画面を隠して戻った後も鳴らす
+    const tones = { ok: [[880, 0]], all: [[988, 0], [1319, 0.12]], ready: [[523, 0]] }[kind] || [];
+    for (const [f, at] of tones) { const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + at; o.frequency.value = f; g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.1); }
+  } catch (e) { /* 音が出なくても、震えるだけで続ける */ }
+}
+const copy = () => JSON.parse(JSON.stringify(state));
+const lotOf = id => state.lots.find(l => l.id === id);
+
+const go = v => { stopVoice(); view = v; note = ''; render(); scrollTo(0, 0); };
+function render() {
+  if (view !== 'entry') micStop();
+  $('#hd').textContent = `試作・本番には未接続　${today()}`;
+  $('#nav').innerHTML = [['home', '調査'], ['result', '結果'], ['data', 'データ']].map(([v, t]) =>
+    `<button data-a="go" data-v="${v}" ${view === v || (v === 'home' && ['entry', 'finish', 'newlot'].includes(view)) ? 'aria-current="page"' : ''}>${t}</button>`).join('');
+  $('#app').innerHTML = (saveError ? `<div class="issue bad-t" role="alert">${esc(saveError)}</div>` : '') + (warnText ? `<div class="issue warn" role="alert">${esc(warnText)}</div>` : '') + (note ? `<div class="issue ok" role="status">${esc(note)}</div>` : '') + VIEWS[view]();
+  warnText = '';
+  if (mic.on && !mic.rec && !mic.talk) { clearTimeout(mic.timer); mic.timer = setTimeout(micHear, 150); } // 画面のボタンで次の株へ進んだときも聞き続ける
+}
+
+const ARM = { dead: ['枯れた', 'もう一度押すと「枯れた」で保存'], skip: ['今日は測れない', 'もう一度押すと値を消して「測れない」で保存'], replace: ['別の株に替える', 'もう一度押すと新しい株にする'] };
+const VIEWS = {
+  home() {
+    const cards = state.lots.map(l => {
+      const st = C.surveyStatus(state, l, today()), n = st.rows.filter(r => r.state !== 'dead').length, left = st.todo.length;
+      const tag = !st.rows.some(r => r.rec) ? '<span class="tag none">今日はまだ</span>' : left ? `<span class="tag warn">残り${left}株</span>` : '<span class="tag ok">今日の分は完了</span>';
+      return `<section class="card band" style="${band(l)}"><div class="row"><h3 style="margin:0">${esc(l.variety)} ${esc(l.name)}</h3>${tag}${l.sample ? '<span class="tag info">見本</span>' : ''}</div>
+        <p class="sub">${C.isPotted(l, today()) ? `鉢上げ ${jp(l.potted)}` : `順化 第${C.weekOf(l.start, today())}週`}・調査する株 ${n}</p>
+        <div class="row"><div class="grow"><label for="d-${esc(l.id)}">調査日</label><input type="date" id="d-${esc(l.id)}" value="${today()}" min="${l.start}" max="${today()}"></div>
+        <button class="pri grow" style="align-self:end" data-a="start" data-id="${esc(l.id)}">測り始める</button></div>
+        ${`<details style="margin-top:12px"><summary>${l.potted ? '鉢上げした日を直す' : '鉢上げした日を登録する'}</summary><div class="row" style="margin-top:8px"><input class="grow" type="date" id="p-${esc(l.id)}" value="${l.potted || ''}" min="${l.start}" max="${today()}" aria-label="鉢上げ日"><button data-a="pot" data-id="${esc(l.id)}">${l.potted ? '直す' : '登録'}</button>${l.potted ? `<button data-a="unpot" data-id="${esc(l.id)}">取り消す</button>` : ''}</div><p class="sub">株番号はそのまま引き継ぎます。</p></details>`}
+      </section>`;
+    }).join('');
+    return `<h2>調査</h2>${cards || '<section class="card"><p>まだロットがありません。見本で操作を試すか、ロットを作ってください。</p></section>'}
+      <div class="row"><button data-a="go" data-v="newlot">ロットを作る</button>${state.lots.some(l => l.sample) ? '<button data-a="unsample">見本を消す</button>' : '<button data-a="sample">見本で試す</button>'}</div>`;
+  },
+  newlot() {
+    return `<h2>ロットを作る</h2><section class="card">
+      <div class="field"><label for="nv">品種</label><input id="nv" autocomplete="off"></div>
+      <div class="field"><label for="nn">ロット名</label><input id="nn" placeholder="例：L1" autocomplete="off"></div>
+      <div class="field"><label for="ns">順化を始めた日</label><input id="ns" type="date" max="${today()}"></div>
+      <div class="field"><label for="nc">調査する株の数</label><input id="nc" inputmode="numeric" value="6"></div>
+      <div class="field"><label for="nz">大・中・小に分ける</label><select id="nz"><option value="0">分けない</option><option value="1">分ける（大・中・小の順に同じ数ずつ）</option></select></div>
+      <button class="key" data-a="mklot">このロットを作る</button></section>`;
+  },
+  entry() {
+    const l = lotOf(cur.lotId), st = C.surveyStatus(state, l, cur.date), hist = C.historyOf(state, l.id, cur.no, cur.date);
+    const row = st.rows.find(r => r.no === cur.no), total = st.rows.filter(r => r.state !== 'dead' || r.rec).length, done = total - st.todo.length;
+    const fld = (f, extra = '') => {
+      const d = C.FIELDS[f], p = C.lastValue(hist, f);
+      return `<div class="field"><label for="f-${f}">${d.label} <span class="prev">${d.unit}${p ? `・前回 ${p.value}（${jp(p.date)}）` : ''}</span></label>
+        <input id="f-${f}" data-f="${f}" inputmode="decimal" autocomplete="off" enterkeyhint="next" value="${esc(cur.draft[f])}" class="${cur.issues.some(i => i.field === f) ? 'bad' : ''}">${extra}</div>`;
+    };
+    const p = C.lastValue(hist, 'unfolded');
+    const quick = p ? `<div class="row" style="margin-top:6px">${[0, 0.5, 1].map(a => `<button data-a="quick" data-v="${p.value + a}">${a ? '＋' + a : '前回と同じ'}</button>`).join('')}</div>` : '';
+    const issues = cur.issues.map(i => `<div class="issue ${i.level === 'error' ? 'bad-t' : 'warn'}">${esc(i.msg)}${i.suggest !== null ? `<div style="margin-top:8px"><button data-a="fix" data-f="${i.field}" data-v="${i.suggest}">${i.suggest} に直す</button></div>` : ''}</div>`).join('');
+    const canForce = cur.issues.length && cur.issues.every(i => i.level === 'warn');
+    return `<h2>${esc(l.variety)} ${esc(l.name)}　${jp(cur.date)}</h2>
+      <div class="sub">${done} / ${total} 株</div><div class="bar"><i style="width:${total ? done / total * 100 : 0}%"></i></div>
+      <section class="card band" style="${band(l)}"><div class="row" style="margin-bottom:12px"><span class="big name">${esc(C.labelOf(l, cur.no))}</span>${row && row.rec ? '<span class="tag info">入力済みを直す</span>' : ''}${l.sample ? '<span class="tag warn">見本：実際の値は入れない</span>' : ''}</div>
+        <div class="row" style="margin-bottom:12px"><button class="grow" data-a="mode" data-v="voice" aria-pressed="${ui.mode === 'voice'}">声で入れる</button><button class="grow" data-a="mode" data-v="hand" aria-pressed="${ui.mode === 'hand'}">手で入れる・直す</button></div>
+        ${ui.mode === 'voice' ? voiceBox(l) : `
+        ${fld('unfolded', quick)}${fld('leaves')}
+        <div class="two">${fld('len')}${fld('wid')}</div>
+        ${C.needsCrown(l, cur.date) || cur.draft.crown || cur.draft.crownLt1 ? fld('crown', `<div style="margin-top:6px"><button data-a="lt1" aria-pressed="${cur.draft.crownLt1}">1mm未満で読めない</button></div>`) : '<p class="sub">クラウン径は第5週から測ります。</p>'}
+        <div class="field"><label for="f-memo">メモ <span class="prev">気づいたときだけ</span></label><input id="f-memo" data-f="memo" style="font-size:16px;font-weight:400" autocomplete="off" value="${esc(cur.draft.memo)}"></div>`}
+        <div id="issues" role="alert">${issues}</div>
+        ${canForce ? '<button data-a="force" style="width:100%;margin-bottom:10px">測り直した。このままで正しい</button>' : ''}
+        <button class="key stick" data-a="save">保存して次の株へ</button>
+      </section>
+      <section class="card"><div class="row"><button class="grow" data-a="dead">${ARM.dead[+(cur.arm === 'dead')]}</button><button class="grow" data-a="skip">${ARM.skip[+(cur.arm === 'skip')]}</button><button class="grow" data-a="replace">${ARM.replace[+(cur.arm === 'replace')]}</button></div></section>
+      <section class="card"><h3>株を選ぶ</h3><div class="chips">${st.rows.map(r => `<button data-a="pick" data-no="${esc(r.no)}" class="${r.rec && r.rec.confirmed && r.rec.confirmed.length ? 'flag' : r.state === 'todo' ? '' : r.state}" ${r.no === cur.no ? 'aria-current="true"' : ''}>${esc(C.shortOf(l, r.no))}</button>`).join('')}</div>
+        <p class="sub">緑＝済み　黄＝確かめて保存　青＝測れない　灰＝枯れた</p><button data-a="finish">この日の調査を終える</button></section>`;
+  },
+  finish() {
+    const l = lotOf(cur.lotId), st = C.surveyStatus(state, l, cur.date), list = a => a.map(no => esc(C.labelOf(l, no))).join('、'), t = C.timing(state, l.id, cur.date);
+    const ok = !st.todo.length && !st.warnings.length;
+    return `<h2>${esc(l.variety)} ${esc(l.name)}　${jp(cur.date)}</h2><section class="card">
+      ${ok ? '<div class="issue ok">測り残しはありません。</div>' : ''}
+      ${st.todo.length ? `<div class="issue bad-t">まだ測っていない株：${list(st.todo)}</div>` : ''}
+      ${st.warnings.map(w => `<div class="issue warn">${esc(w)}</div>`).join('')}
+      ${st.skipped.length ? `<div class="issue info">今日は測れなかった株：${list(st.skipped)}</div>` : ''}
+      ${st.flagged.length ? `<div class="issue warn">確かめて保存した株：${list(st.flagged.map(x => x.no))}</div>` : ''}
+      ${t.voice.n || t.hand.n ? `<h3>1株にかかった時間（真ん中の値）</h3><p>声：${t.voice.n ? `<b>${t.voice.sec}秒</b>（${t.voice.n}株）` : 'まだなし'}　手入力：${t.hand.n ? `<b>${t.hand.sec}秒</b>（${t.hand.n}株）` : 'まだなし'}</p><p class="sub">株の画面が開いてから保存するまで。測る時間も入ります。10分を超えた株は数えません。</p>` : ''}
+      <div class="row">${st.todo.length ? '<button class="pri" data-a="resume">残りを測る</button>' : ''}<button data-a="go" data-v="result">結果を見る</button><button data-a="go" data-v="data">バックアップする</button></div></section>`;
+  },
+  result() {
+    if (!state.lots.length) return '<h2>結果</h2><section class="card">まだ記録がありません。</section>';
+    return '<h2>結果</h2>' + state.lots.map(l => {
+      const sums = C.surveyDates(state, l.id).map(d => C.summary(state, l, d)), last = sums[sums.length - 1], e = C.estimate10mm(state, l);
+      return `<section class="card band" style="${band(l)}"><h3>${esc(l.variety)} ${esc(l.name)} ${l.sample ? '<span class="tag info">見本</span>' : ''}</h3>
+        ${last ? `<div class="row" style="gap:24px"><div><div class="sub">調査株の生存</div><span class="big">${last.alive}/${last.planted}</span> 株</div><div><div class="sub">クラウン径（中央値）</div><span class="big">${last.crown.text}</span> mm</div></div>
+        <div class="scroll"><table><thead><tr><th>調査日</th><th>週</th><th>測定</th><th>展開数</th><th>葉枚数</th><th>小葉長</th><th>小葉幅</th><th>クラウン径</th><th>1mm未満</th></tr></thead><tbody>
+        ${sums.slice().reverse().map(s => `<tr><td>${jp(s.date)}</td><td>${s.week}</td><td>${s.measured}株${s.todo ? ` <span class="tag bad-t">残${s.todo}</span>` : ''}</td><td>${f1(s.unfolded.value)}</td><td>${f1(s.leaves.value)}</td><td>${f1(s.len.value)}</td><td>${f1(s.wid.value)}</td><td>${s.crown.text}</td><td>${s.crown.n ? s.crown.lt1 + '株' : '—'}</td></tr>`).join('')}
+        </tbody></table></div><p class="sub">展開数・葉枚数・小葉は平均、クラウン径は「1mm未満」の株も含めた中央値です。</p>` : '<p>まだ記録がありません。</p>'}
+        <h3 style="margin-top:16px">8割の株が10mmに届く見込み <span class="tag info">参考</span></h3>
+        ${e.ok ? `<div class="scroll"><table><thead><tr><th>太り方</th><th>${jp(e.day0)}からの日数</th><th>届く日</th></tr></thead><tbody>${e.cases.map(c => `<tr><td>${c.slow ? `${c.slow * 100}%遅い` : 'これまでどおり'}</td><td>${c.days}日</td><td>${jp(c.date)}</td></tr>`).join('')}</tbody></table></div><p class="sub">${e.n}株の${jp(e.day0)}〜${jp(e.last)}の実績から計算。${e.notGrowing ? `太っていない株が${e.notGrowing}株あります。` : ''}到達を保証する値ではありません。花芽分化は検鏡で確かめてください。${e.excluded.length ? `最初か最後を測れず除いた株：${e.excluded.map(no => esc(C.labelOf(l, no))).join('、')}` : ''}</p>` : `<p class="sub">${esc(e.reason)}</p>`}
+      </section>`;
+    }).join('');
+  },
+  data() {
+    return `<h2>データ</h2><section class="card"><h3>書き出す</h3><p class="sub">記録はこの端末の中だけにあります。端末の故障やブラウザの履歴の削除で消えるので、調査のたびにバックアップしてください。</p>
+      <div class="row"><button class="pri" data-a="backup">バックアップを保存</button><button data-a="csv">表（CSV）を保存</button></div><p class="sub">CSVは「シミュレータ取込」と同じ列の並びです。見本は入りません。</p></section>
+      <section class="card"><h3>バックアップから戻す</h3><p class="sub">今の記録と入れ替わります。先に今の分をバックアップしてください。</p><input type="file" id="file" accept=".json,application/json" aria-label="バックアップのファイル">
+      ${cur && cur.restore ? `<div class="issue warn" style="margin-top:10px">ロット${cur.restore.lots.length}件・記録${Object.keys(cur.restore.records).length}件に入れ替えます。<div style="margin-top:8px"><button data-a="restore">入れ替える</button></div></div>` : ''}
+      ${hasPrev() ? '<p><button data-a="undo">入れ替える前の記録に戻す</button></p>' : ''}</section>`;
+  },
+};
+
+/* ---------- 声の入力 ---------- */
+function voiceBox(l) {
+  const need = C.needsCrown(l, cur.date), d = cur.draft;
+  const cell = (f, t) => `<div class="${cur.issues.some(i => i.field === f) ? 'bad' : ''}"><small>${t}</small>${f === 'crown' && d.crownLt1 ? '<1' : esc(d[f] || '—')}</div>`;
+  const names = { unfolded: '展開数', leaves: '葉枚数', len: '長さ', wid: '幅', crown: 'クラウン' };
+  const status = mic.on ? (cur.field ? `${names[cur.field]}の数を待っています` : 'どうぞ。測るたびに言ってください') : '';
+  return `${SR ? `<button data-a="mic" class="${mic.on ? '' : 'pri'}" style="width:100%;min-height:56px" aria-pressed="${mic.on}">${mic.on ? '■ 聞き取りを止める' : '● 聞き取りを始める'}</button>
+    <div id="mstat" class="issue ${mic.on ? 'info' : 'none'}" style="margin-top:10px">${mic.on ? `<b>${status}</b>` : '「展開数……4」「葉枚数……4」と、測るたびに言います。間が空いても待ちます。数が入ったら「ピッ」、そろったら「ピピッ」と鳴ります。そろったら「次」で保存。'}${cur.last ? `<br>聞こえた言葉：${esc(cur.last)}` : ''}</div>` : ''}
+    ${cur.arm === 'mic' ? '<div class="issue warn" role="alert">聞き取りの間、周りの会話も含めて、声がブラウザの音声認識（ChromeではGoogle）に送られます。よければ、もう一度「聞き取りを始める」を押してください。この確認は初回だけです。</div>' : ''}
+    ${mic.err ? `<div class="issue bad-t" role="alert">${esc(mic.err)}</div>` : ''}
+    ${cur.smsg ? `<div class="issue warn" role="status">${esc(cur.smsg)}</div>` : ''}
+    <div class="heard">${cell('unfolded', '展開数')}${cell('leaves', '葉枚数')}${cell('len', '長さ')}${cell('wid', '幅')}${cell('crown', 'クラウン')}</div>
+    <details style="margin-bottom:12px" ${!SR || ui.kb ? 'open' : ''}><summary class="sub">キーボードのマイクで、まとめて言う</summary><label for="voice">${need ? 5 : 4}つを続けて言う <span class="prev">キーボードのマイクを押す</span></label>
+    <input id="voice" data-voice lang="ja" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" value="${esc(cur.heard)}" placeholder="${need ? '5、5、28、29、6.2' : '5、5、28、29'}">
+    <div id="vmsg" role="alert">${cur.vmsg ? `<div class="issue bad-t">${esc(cur.vmsg)}</div>` : ''}</div>
+    <details class="sub" style="margin-bottom:12px"><summary>言い方</summary>展開数・葉枚数・小葉の長さ・小葉の幅${need ? '・クラウン径の順。クラウン径が読めなければ最後に「1ミリ未満」' : 'の順。クラウン径は第5週から。早めに測ったら最後に「クラウン 1.2」'}。1つだけ直すときは「幅 29」。</details></details>
+    <div class="row" style="margin-bottom:12px"><button data-a="read" aria-pressed="${ui.read}">読み上げ：${ui.read ? '入' : '切'}</button>${SR ? `<button data-a="quiet" aria-pressed="${!ui.quiet}">入った数：${ui.quiet ? '音で知らせる' : '読み上げる'}</button>` : ''}${cur.heard ? '<button data-a="unhear">言ったことを消す</button>' : ''}<span class="sub" id="novoice">${ui.read && !voiceJa() ? 'この端末では、通信なしの日本語音声が見つかりません（画面には出ます）' : ''}</span></div>${SR ? '<p class="sub">聞き取りの間、声はブラウザの音声認識（ChromeではGoogle）に送られます。周りの会話も入るので、使わないときは止めてください。</p>' : ''}`;
+}
+/* 測るたびに1項目ずつ聞く。Chromeの音声認識は、黙っていると自分で止まるので、止めるまで何度でも聞き直す */
+const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+const mic = { on: false, rec: null, talk: false, err: '', quick: 0, timer: 0, lock: null };
+const MIC_ERR = { 'not-allowed': 'マイクが許可されていません。ブラウザの設定でマイクを許可してください', 'service-not-allowed': 'この開き方では音声認識を使えません', 'audio-capture': 'マイクが見つかりません', network: '通信できず、音声を文字にできません', 'language-not-supported': '日本語の音声認識を使えません' };
+function micHear() {
+  clearTimeout(mic.timer);
+  if (!mic.on || mic.talk || mic.rec || view !== 'entry') return;
+  const rec = new SR(), from = cur.no, t0 = Date.now(), seen = new Set(); let used = false;
+  mic.rec = rec; rec.lang = 'ja-JP'; rec.continuous = true; rec.interimResults = false; rec.maxAlternatives = 5;
+  rec.onstart = () => { if (mic.cue && mic.rec === rec) { mic.cue = false; beep('ready'); } };
+  rec.onresult = ev => { // 1回の聞き取りで何文でも受ける。読み上げ中や、株を替えた後に届いた古い言葉は捨てる
+    for (let i = ev.resultIndex || 0; i < ev.results.length; i++) {
+      const r = ev.results[i];
+      if (seen.has(i) || !r.isFinal) continue; seen.add(i);
+      if (mic.rec !== rec || !mic.on || mic.talk || !cur || cur.no !== from) return;
+      used = true; mic.quick = 0; micText([...r].map(a => a.transcript));
+    }
+  };
+  rec.onerror = ev => { if (mic.rec === rec && MIC_ERR[ev.error]) micFail(`${MIC_ERR[ev.error]}（${ev.error}）`); };
+  rec.onend = () => {
+    if (mic.rec !== rec) return;
+    mic.rec = null; mic.quick = used || Date.now() - t0 > 1000 ? 0 : mic.quick + 1;
+    if (mic.quick >= 5) return micFail('音声認識がすぐ止まってしまいます。ほかの入れ方を使ってください（short）');
+    mic.timer = setTimeout(micHear, 0);
+  };
+  try { rec.start(); } catch (e) { mic.rec = null; micFail(`音声認識を始められません（${e.name}）`); }
+}
+function micDrop() { clearTimeout(mic.timer); const r = mic.rec; mic.rec = null; try { r?.abort(); } catch (e) { /* もう止まっている */ } }
+function micStop() { if (!mic.on) return; mic.on = false; mic.talk = false; micDrop(); mic.lock?.release?.(); mic.lock = null; }
+function micFail(msg) { micStop(); mic.err = msg; render(); }
+/* 読み上げの間は聞かない。終わったら、また聞く */
+let talkNo = 0;
+function micSay(text) { micDrop(); mic.talk = true; const n = ++talkNo; say(text, () => { if (n !== talkNo) return; mic.talk = false; mic.cue = true; micHear(); }); }
+function micText(texts) {
+  let pick = C.pickAlt({ wait: cur.field, last: cur.prev }, [].concat(texts));
+  if (pick.step.alt && !(ui.read && voiceJa())) pick = C.pickAlt({ wait: cur.field, last: cur.prev }, [].concat(texts).slice(0, 1)); // 声で確かめられないときは、下の候補で数を補わない
+  const { text, step: s } = pick, l = lotOf(cur.lotId), d = cur.draft;
+  const name = { unfolded: '展開', leaves: '葉', len: '長さ', wid: '幅', crown: 'クラウン' };
+  cur.last = text;
+  if (s.ignored) { render(); return; }
+  cur.field = s.wait; cur.prev = s.last; cur.smsg = s.msg; cur.arm = '';
+  if (s.clear) { d[s.clear] = ''; if (s.clear === 'crown') d.crownLt1 = false; }
+  for (const x of s.set) {
+    if (x.f === 'crown') d.crownLt1 = !!x.lt1;
+    d[x.f] = x.lt1 ? '' : String(x.v); cur.by = 'voice';
+  }
+  if (s.cmd) {
+    const no = cur.no; submit(s.cmd === 'ok');
+    if (saveError || view === 'home') { // 画面を見ていなくても、保存できなかったと分かるように止めて知らせる
+      micStop(); render(); return say('保存できませんでした。聞き取りを止めました。画面を見てください');
+    }
+    if (view === 'finish') return say('この日の株は終わりました');
+    if (view !== 'entry' || !mic.on) return;
+    return micSay(cur.no !== no ? `保存しました。次は、${C.labelOf(l, cur.no)}` : `保存していません。${cur.issues.map(i => i.msg).join('。')}。${cur.issues.every(i => i.level === 'warn') ? '合っていれば、正しい、と言ってください' : ''}`);
+  }
+  // まだ測っていない欄の「空欄です」は、「次」と言うまで出さない。見せていない注意があるので「正しい」はまだ効かない
+  check(); cur.shown = ''; cur.issues = cur.issues.filter(i => !i.code.startsWith('missing_'));
+  render();
+  const said = s.set.map(x => `${name[x.f]}${x.lt1 ? '1mm未満' : x.v}`), touched = s.set.map(x => x.f);
+  const bad = cur.issues.filter(i => touched.includes(i.field) || (s.set.length && !i.field)).map(i => i.msg);
+  const full = s.set.length && ['unfolded', 'leaves', 'len', 'wid'].every(f => d[f]) && (d.crown || d.crownLt1 || !C.needsCrown(l, cur.date));
+  if (s.msg || bad.length || !ui.quiet || s.alt) { // 下の候補から数を補ったときは、入った値を声で確かめる // 音で知らせる設定でなければ、これまでどおり読み上げる。読めない・注意は、どちらでも声で言う
+    const out = [s.msg, ...(ui.quiet && !s.alt ? [] : said), ...bad, !ui.quiet && full && !cur.issues.length ? 'そろいました' : ''].filter(Boolean).join('。');
+    if (out) return micSay(out); // 項目の名前だけのときは、黙って数を待つ
+  }
+  if (ui.quiet && s.set.length) beep(full && !cur.issues.length ? 'all' : 'ok'); // 入った：短く1回、そろった：高く2回。聞き取りは止めない
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && mic.on) { micStop(); render(); } });
+
+let vt1, vt2;
+const stopVoice = () => { clearTimeout(vt1); clearTimeout(vt2); };
+/* 話し終わりを待つ：読めたら1.5秒で確定。読めないときは4秒待ってから知らせる（読み上げをマイクが拾わないよう、先に欄から離れる） */
+function listen(text) {
+  if (mic.on) micStop();
+  ui.kb = true; stopVoice(); cur.heard = text; cur.pending = !!text.trim(); cur.vmsg = '';
+  if (!cur.pending) return;
+  vt1 = setTimeout(() => { if (C.parseVoice(cur.heard, C.needsCrown(lotOf(cur.lotId), cur.date)).ok) acceptVoice(); }, 1500);
+  vt2 = setTimeout(acceptVoice, 4000);
+}
+function acceptVoice() {
+  stopVoice(); if (view !== 'entry' || !cur || !cur.pending) return;
+  const l = lotOf(cur.lotId), r = C.parseVoice(cur.heard, C.needsCrown(l, cur.date));
+  document.activeElement?.blur?.();
+  if (!r.ok) { cur.vmsg = r.msg; render(); say(r.msg); return; }
+  for (const [f, v] of Object.entries(r.values)) cur.draft[f] = String(v);
+  if (r.values.crown !== undefined) cur.draft.crownLt1 = false;
+  if (r.lt1) { cur.draft.crownLt1 = true; cur.draft.crown = ''; }
+  cur.pending = false; cur.vmsg = ''; cur.by = 'voice'; cur.arm = '';
+  check(); render(); if (cur.issues.length) $('#issues').scrollIntoView({ block: 'center' });
+  const d = cur.draft, name = { unfolded: '展開', leaves: '葉', len: '長さ', wid: '幅', crown: 'クラウン' };
+  const got = Object.keys(name).filter(f => r.values[f] !== undefined).map(f => `${name[f]}${d[f]}`).concat(r.lt1 ? 'クラウン1mm未満' : []);
+  say(`${C.labelOf(l, cur.no)}。${got.join('、')}。${cur.issues.map(i => i.msg).join('。')}`);
+}
+
+/* ---------- 入力 ---------- */
+function openPlant(no) {
+  const r = state.records[C.keyOf(cur.lotId, no, cur.date)], s = v => (v === null || v === undefined ? '' : String(v));
+  stopVoice(); if (cur.no !== no) { micDrop(); cur.field = null; cur.prev = null; cur.last = ''; cur.smsg = ''; }
+  cur.no = no; cur.issues = []; cur.arm = ''; cur.shown = ''; cur.heard = ''; cur.vmsg = ''; cur.pending = false;
+  cur.by = 'hand'; cur.t0 = r ? null : Date.now(); // 入力済みを直すときは、初めの時間を残す
+  cur.draft = { unfolded: s(r?.unfolded), leaves: s(r?.leaves), len: s(r?.len), wid: s(r?.wid), crown: s(r?.crown), crownLt1: !!r?.crownLt1, memo: r?.memo || '' };
+  cur.clean = JSON.stringify(cur.draft);
+}
+const hasPrev = () => { try { return !!localStorage.getItem(PREV); } catch (e) { return false; } };
+const dirty = () => view === 'entry' && cur && (cur.pending || JSON.stringify(cur.draft) !== cur.clean);
+/* 保存していない値があるときは、1回目の操作では捨てない */
+function leaving() {
+  if (!dirty() || cur.arm === 'leave') return true;
+  cur.arm = 'leave'; render(); alertBox('保存していない値があります。捨ててよければ、もう一度押してください。'); return false;
+}
+function armed(kind) { if (cur.arm === kind) return true; cur.arm = kind; render(); return false; }
+function nextPlant() {
+  const st = C.surveyStatus(state, lotOf(cur.lotId), cur.date), i = st.rows.findIndex(r => r.no === cur.no);
+  const n = st.rows.slice(i + 1).concat(st.rows.slice(0, i + 1)).find(r => r.state === 'todo');
+  if (n) { openPlant(n.no); view = 'entry'; } else view = 'finish';
+  render(); scrollTo(0, 0);
+  if (n && !mic.on && (ui.mode === 'hand' || ui.kb || !SR)) $(ui.mode === 'voice' ? '#voice' : '#f-unfolded').focus({ preventScroll: true });
+}
+function entryNow(over) {
+  const e = { lotId: cur.lotId, no: cur.no, date: cur.date, alive: true, crownLt1: cur.draft.crownLt1, memo: cur.draft.memo.trim(), confirmed: [] };
+  for (const f of Object.keys(C.FIELDS)) e[f] = C.parseNum(cur.draft[f]);
+  return Object.assign(e, over);
+}
+function put(e) { const n = copy(); n.records[C.keyOf(e.lotId, e.no, e.date)] = e; if (save(n)) nextPlant(); else render(); }
+function putChecked(e) { // 「枯れた」「測れない」も、前後の記録と矛盾しないときだけ保存する
+  const bad = C.checkEntry(e, C.historyOf(state, e.lotId, e.no, e.date), lotOf(e.lotId), C.laterOf(state, e.lotId, e.no, e.date));
+  if (bad.length) { cur.arm = ''; render(); return alertBox(bad[0].msg); }
+  put(e);
+}
+function check() { // 今の値を点検し、見せた内容（shown）を覚える
+  const e = entryNow(), issues = C.checkEntry(e, C.historyOf(state, cur.lotId, cur.no, cur.date), lotOf(cur.lotId), C.laterOf(state, cur.lotId, cur.no, cur.date)), sig = JSON.stringify([e, issues]);
+  const same = cur.shown === sig; cur.issues = issues; cur.shown = sig;
+  return { e, issues, same };
+}
+function submit(force) {
+  if (cur.pending) return acceptVoice(); // 言ったことがまだ欄に入っていない：先に見せる
+  const { e, issues, same } = check();
+  // 「このままで正しい」は、画面に出した注意と値が変わっていないときだけ有効
+  if (issues.length && !(force && same && issues.every(i => i.level === 'warn'))) {
+    cur.arm = ''; render(); $('#issues').scrollIntoView({ block: 'center' }); return;
+  }
+  const old = state.records[C.keyOf(e.lotId, e.no, e.date)], sec = cur.t0 ? Math.round((Date.now() - cur.t0) / 1000) : old?.sec;
+  e.confirmed = issues.map(i => i.code); e.by = cur.t0 ? cur.by : old?.by; if (sec) e.sec = sec;
+  put(e);
+}
+const blank = { unfolded: null, leaves: null, len: null, wid: null, crown: null, crownLt1: false };
+function download(name, text, type) {
+  const a = document.createElement('a'), u = URL.createObjectURL(new Blob([text], { type }));
+  a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+}
+function sample() { // 見本：すべて作りものの値
+  const n = copy(), t = today(), mk = (id, name, days, potted) => ({ id, variety: '見本品種', name, start: C.addDays(t, -days), potted, sample: true, plants: Array.from({ length: 6 }, (_, i) => ({ no: String(i + 1).padStart(2, '0'), size: '大大中中小小'[i] })) });
+  const a = mk('sample-1', '順化中', 49, null), b = mk('sample-2', '鉢上げ後', 98, C.addDays(t, -35));
+  const put1 = (l, p, i, back, u, c) => { const d = C.addDays(t, -back); n.records[C.keyOf(l.id, p.no, d)] = { lotId: l.id, no: p.no, date: d, alive: true, unfolded: u, leaves: Math.min(u, 5), len: 10 + u * 2 - i, wid: 11 + u * 2 - i, crown: c < 1 ? null : C.parseNum(c.toFixed(1)), crownLt1: c < 1, memo: '', confirmed: [] }; };
+  a.plants.forEach((p, i) => [21, 14, 7].forEach((back, k) => put1(a, p, i, back, 2 + k, 1.2 + k * 0.3 - i * 0.12)));
+  b.plants.forEach((p, i) => [35, 28, 21, 14, 7].forEach((back, k) => put1(b, p, i, back, 5 + k, 2 + k * (0.9 - i * 0.05))));
+  n.lots.push(a, b); save(n);
+}
+
+const ACT = {
+  go: d => { if (leaving()) go(d.v); },
+  start(d) {
+    const l = lotOf(d.id), date = document.getElementById('d-' + d.id).value;
+    if (!C.isDate(date) || date < l.start || date > today()) { note = ''; alertBox('調査日は、順化を始めた日から今日までの日付にしてください。'); return; }
+    cur = { lotId: l.id, date };
+    const st = C.surveyStatus(state, l, date), n = st.rows.find(r => r.state === 'todo');
+    if (n) openPlant(n.no);
+    go(n ? 'entry' : 'finish');
+  },
+  resume: () => { const n = C.surveyStatus(state, lotOf(cur.lotId), cur.date).todo[0]; openPlant(n); go('entry'); },
+  pot(d) {
+    const v = document.getElementById('p-' + d.id).value, l = lotOf(d.id);
+    if (!C.isDate(v) || v < l.start || v > today()) return alertBox('鉢上げ日が正しくありません。');
+    const n = copy(); n.lots.find(x => x.id === d.id).potted = v; if (save(n)) { go('home'); note = `${l.name} の鉢上げ日を ${jp(v)} にしました。`; } render();
+  },
+  unpot(d) { const n = copy(); n.lots.find(x => x.id === d.id).potted = null; if (save(n)) { go('home'); note = '鉢上げ日を取り消しました。'; } render(); },
+  mklot() {
+    const v = $('#nv').value.trim(), nm = $('#nn').value.trim(), s = $('#ns').value, c = C.parseNum($('#nc').value), z = $('#nz').value === '1';
+    if (!v || !nm) return alertBox('品種とロット名を入れてください。');
+    if (!C.isDate(s) || s > today()) return alertBox('順化を始めた日を入れてください。');
+    if (!Number.isInteger(c) || c < 1 || c > 60) return alertBox('株の数は1〜60で入れてください。');
+    if (z && c % 3) return alertBox('大・中・小に分けるときは、株の数を3の倍数にしてください。');
+    if (state.lots.some(l => l.variety === v && l.name === nm && l.start === s)) return alertBox('同じロットがもうあります。');
+    const n = copy(); n.lots.push({ id: 'lot-' + Date.now().toString(36), variety: v, name: nm, start: s, potted: null, plants: Array.from({ length: c }, (_, i) => ({ no: String(i + 1).padStart(2, '0'), size: z ? '大中小'[Math.floor(i / (c / 3))] : null })) });
+    if (save(n)) go('home'); else render();
+  },
+  sample: () => { sample(); go('home'); },
+  unsample: () => { const n = copy(), ids = n.lots.filter(l => l.sample).map(l => l.id); n.lots = n.lots.filter(l => !l.sample); for (const k of Object.keys(n.records)) if (ids.includes(n.records[k].lotId)) delete n.records[k]; save(n); go('home'); },
+  mic() {
+    if (mic.on) { micStop(); synth?.cancel(); return render(); }
+    if (cur.pending) return acceptVoice();
+    if (!ui.micOk && cur.arm !== 'mic') { cur.arm = 'mic'; return render(); }
+    ui.micOk = true; saveUi(); cur.arm = '';
+    Object.assign(mic, { on: true, talk: false, err: '', quick: 0 }); ui.kb = false; cur.field = null; cur.prev = null;
+    navigator.wakeLock?.request('screen').then(k => { if (mic.on) mic.lock = k; else k.release(); }, () => {}); // 待つ間に画面が消えないように
+    render(); micHear();
+  },
+  mode: d => { if (cur.pending) return acceptVoice(); micStop(); ui.mode = d.v; saveUi(); render(); },
+  quiet: () => { ui.quiet = !ui.quiet; saveUi(); render(); },
+  read: () => { ui.read = !ui.read; if (!ui.read && synth) synth.cancel(); saveUi(); render(); },
+  unhear: () => { stopVoice(); cur.heard = ''; cur.pending = false; cur.vmsg = ''; render(); $('#voice').focus(); },
+  pick: d => { if (!leaving()) return; openPlant(d.no); render(); scrollTo(0, 0); if (mic.on) micSay(C.labelOf(lotOf(cur.lotId), cur.no)); },
+  quick: d => { cur.draft.unfolded = d.v; render(); $('#f-leaves').focus(); },
+  fix: d => { cur.draft[d.f] = d.v; submit(false); },
+  lt1: () => { cur.draft.crownLt1 = !cur.draft.crownLt1; if (cur.draft.crownLt1) cur.draft.crown = ''; render(); },
+  save: () => submit(false), force: () => submit(true),
+  skip: () => { const r = state.records[C.keyOf(cur.lotId, cur.no, cur.date)]; if ((r || dirty()) && !armed('skip')) return; putChecked(entryNow({ ...blank, skipped: '測れない' })); },
+  dead: () => {
+    if (!armed('dead')) return;
+    putChecked(entryNow({ ...blank, alive: false }));
+  },
+  replace() {
+    if (!armed('replace')) return;
+    const n = copy(), l = n.lots.find(x => x.id === cur.lotId), p = l.plants.find(x => x.no === cur.no), base = cur.no.replace(/[a-z]$/, '');
+    const no = 'bcdefghij'.split('').map(c => base + c).find(x => !l.plants.some(q => q.no === x));
+    if (!no || n.records[C.keyOf(l.id, p.no, cur.date)] || (p.from && p.from >= cur.date)) { cur.arm = ''; render(); return alertBox('この日はすでに記録があるため、替えられません。'); }
+    if (Object.values(n.records).some(r => r.lotId === l.id && r.no === p.no && r.date > cur.date)) { cur.arm = ''; render(); return alertBox('この日より後の記録があるため、替えられません。'); }
+    p.until = cur.date; l.plants.splice(l.plants.indexOf(p) + 1, 0, { no, size: p.size || null, from: cur.date });
+    if (save(n)) { openPlant(no); } render();
+  },
+  finish: () => { if (leaving()) go('finish'); },
+  backup: () => download(`生育調査_バックアップ_${today()}.json`, blocked() ? localStorage.getItem(KEY) : JSON.stringify(state), 'application/json'),
+  csv: () => download(`生育調査_${today()}.csv`, C.toCsv(state), 'text/csv;charset=utf-8'),
+  restore() { // 今の記録（読めなかったものも含む）を残してから入れ替える
+    const s = cur.restore; let raw;
+    try { raw = localStorage.getItem(KEY); if (raw) localStorage.setItem(PREV, raw); }
+    catch (e) { return alertBox('今の記録を残せないため、入れ替えませんでした。'); }
+    saveError = ''; lastRaw = raw; cur = null;
+    if (save(s)) { go('data'); note = '入れ替えました。'; } render();
+  },
+  undo() {
+    const raw = localStorage.getItem(PREV); let s;
+    try { s = C.validateState(JSON.parse(raw)); } catch (e) { return alertBox('入れ替える前の記録は読めない形でした。'); }
+    let now; // 今の記録と取り替える。復元の後に入れた分も消さない
+    try { now = localStorage.getItem(KEY); localStorage.setItem(PREV, now); }
+    catch (e) { return alertBox('今の記録を残せないため、戻しませんでした。'); }
+    if (save(s) && !saveError) { go('data'); note = '入れ替える前の記録に戻しました。今までの記録も残してあり、もう一度押すと取り替わります。'; }
+    else localStorage.setItem(PREV, raw);
+    render();
+  },
+};
+function alertBox(msg) { // 入力中の内容を消さないよう、画面は描き直さない
+  document.querySelector('#alert')?.remove();
+  $('#app').insertAdjacentHTML('afterbegin', `<div id="alert" class="issue bad-t" role="alert">${esc(msg)}</div>`); scrollTo(0, 0);
+}
+
+document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (b) ACT[b.dataset.a](b.dataset); });
+document.addEventListener('input', ev => {
+  if (ev.target.dataset.voice !== undefined) return listen(ev.target.value);
+  const f = ev.target.dataset.f; if (!f || !cur) return;
+  cur.draft[f] = ev.target.value;
+  if (cur.arm) { cur.arm = ''; for (const k of Object.keys(ARM)) { const b = document.querySelector(`[data-a=${k}]`); if (b) b.textContent = ARM[k][0]; } }
+  if (f === 'crown' && cur.draft.crownLt1 && ev.target.value) { cur.draft.crownLt1 = false; document.querySelector('[data-a=lt1]').setAttribute('aria-pressed', 'false'); }
+});
+document.addEventListener('focusin', ev => { if (ev.target.id !== 'voice') return; if (mic.on) { micStop(); ui.kb = true; render(); return $('#voice').focus(); } synth?.cancel(); ev.target.select(); }); // 言い直すと前の文と入れ替わる
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Enter' && ev.target.dataset.voice !== undefined && !ev.isComposing) { ev.preventDefault(); return acceptVoice(); }
+  if (ev.key !== 'Enter' || !ev.target.dataset.f || ev.isComposing) return;
+  const a = [...document.querySelectorAll('input[data-f]')], n = a[a.indexOf(ev.target) + 1];
+  ev.preventDefault(); n && n.dataset.f !== 'memo' ? n.focus() : submit(false);
+});
+document.addEventListener('change', async ev => {
+  if (ev.target.id !== 'file' || !ev.target.files[0]) return;
+  try { const s = C.validateState(JSON.parse(await ev.target.files[0].text())); cur = { restore: s }; render(); }
+  catch (e) { cur = null; render(); alertBox(/^読み込めません/.test(e.message) ? e.message : '読み込めません：ファイルの形が違います'); }
+});
+load(); render();
+</script>
+</body>
+</html>

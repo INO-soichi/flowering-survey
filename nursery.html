@@ -490,12 +490,36 @@ button.key.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom))
   }
 
   /* ---------- シートへ送る（シート側のプログラム sheet/receiver.gs が読む形）。見本は入れない ---------- */
+  /* 枯れた株の×の引き継ぎ：前に「枯れた」と記録した株は、その後の調査回も×で送る（毎週入れ直さなくてよいように。2026-12-29 関根決定）。
+   * 端末の記録は増やさず、送るときに毎回作る。だから「枯れた」を直せば、引き継いだ×も消える。
+   * 同じロットをほかの株で調べた回にだけ付ける。シート側は、同じ回に同じ株の記録が2つあるとどちらも書かないので、回の数え方をシートに合わせる：
+   * シートの調査日は7日おきで、記録は±3日で近い回に入る。いつもの曜日（記録がいちばん多い曜日）を、シートの調査日の曜日とみなす。
+   * 「枯れた」を取り消した株（undead の印）は、先に送った×がシートに残るので、値のない「生きている株」として送って消してもらう（シート側が書き直しとして見せ、押したときだけ消す）。 */
+  function usualDay(state, lots) { // いつもの曜日の、ある1日（通し日）。同じ数なら、先に調べた曜日
+    const n = new Map(), ids = new Set(lots.map(l => l.id));
+    for (const r of Object.values(state.records).filter(x => ids.has(x.lotId) && !x.skipped).sort((a, b) => (a.date < b.date ? -1 : 1))) { const w = dayNo(r.date) % 7; n.set(w, (n.get(w) || 0) + 1); }
+    return n.size ? [...n].reduce((a, b) => (b[1] > a[1] ? b : a))[0] : 0;
+  }
+  function carried(state, lot, base) {
+    const recs = Object.values(state.records).filter(r => r.lotId === lot.id), rounds = new Map(), out = [], roundOf = d => Math.round((dayNo(d) - base) / 7);
+    for (const d of recs.filter(r => !r.skipped || r.undead).map(r => r.date).sort()) if (!rounds.has(roundOf(d))) rounds.set(roundOf(d), d);
+    for (const p of lot.plants) {
+      const own = recs.filter(r => r.no === p.no), undo = own.filter(r => r.undead).map(r => r.date).sort()[0];
+      for (const [round, date] of rounds) {
+        if (own.some(r => !r.skipped && roundOf(r.date) === round)) continue; // その回の記録があれば、それを送る
+        const dead = deadBefore(state, lot.id, p.no, date);
+        if (dead || (undo && date >= undo)) out.push({ lotId: lot.id, no: p.no, date, alive: !dead, carried: dead ? 'dead' : 'undo' });
+      }
+    }
+    return out;
+  }
   function payload(state) {
     const lots = new Map(state.lots.filter(l => !l.sample).map(l => [l.id, l]));
-    const records = Object.values(state.records).filter(r => lots.has(r.lotId)).map(r => {
+    const base = usualDay(state, [...lots.values()]), more = [...lots.values()].flatMap(l => carried(state, l, base)), made = new Set(more.map(r => keyOf(r.lotId, r.no, r.date)));
+    const records = Object.entries(state.records).filter(([k, r]) => lots.has(r.lotId) && !made.has(k)).map(([, r]) => r).concat(more).map(r => {
       const l = lots.get(r.lotId), v = f => (num(r[f]) ? r[f] : null);
       return { lot: l.name, variety: l.variety, no: r.no, date: r.date, alive: r.alive !== false, skipped: !!r.skipped,
-        unfolded: v('unfolded'), leaves: v('leaves'), len: v('len'), wid: v('wid'), crown: r.crownLt1 ? null : v('crown'), crownLt1: !!r.crownLt1, memo: String(r.memo || '').trim() };
+        unfolded: v('unfolded'), leaves: v('leaves'), len: v('len'), wid: v('wid'), crown: r.crownLt1 ? null : v('crown'), crownLt1: !!r.crownLt1, memo: String(r.memo || '').trim(), ...(r.carried ? { carried: r.carried } : {}) };
     }).sort((a, b) => (a.date + a.lot + a.no < b.date + b.lot + b.no ? -1 : 1));
     return JSON.stringify({ kind: 'nursery-survey', v: 1, records });
   }
@@ -576,6 +600,9 @@ function render() {
 }
 
 const ARM = { dead: ['枯れた', 'もう一度押すと「枯れた」で保存'], skip: ['今日は測れない', 'もう一度押すと値を消して「測れない」で保存'], replace: ['別の株に替える', 'もう一度押すと新しい株にする'] };
+/* 株を選ぶ：入力の画面と、調査を終えた画面（後から直すとき）の両方で使う */
+const plantChips = (l, st) => `<div class="chips">${st.rows.map(r => `<button data-a="pick" data-no="${esc(r.no)}" class="${r.rec && r.rec.confirmed && r.rec.confirmed.length ? 'flag' : r.state === 'todo' ? '' : r.state}" ${view === 'entry' && r.no === cur.no ? 'aria-current="true"' : ''}>${esc(C.shortOf(l, r.no))}</button>`).join('')}</div>
+    <p class="sub">緑＝済み　黄＝確かめて保存　青＝測れない　灰＝枯れた</p>`;
 const VIEWS = {
   home() {
     const cards = state.lots.map(l => {
@@ -611,10 +638,14 @@ const VIEWS = {
     const p = C.lastValue(hist, 'unfolded');
     const quick = p ? `<div class="row" style="margin-top:6px">${[0, 0.5, 1].map(a => `<button data-a="quick" data-v="${p.value + a}">${a ? '＋' + a : '前回と同じ'}</button>`).join('')}</div>` : '';
     const issues = cur.issues.map(i => `<div class="issue ${i.level === 'error' ? 'bad-t' : 'warn'}">${esc(i.msg)}${i.suggest !== null ? `<div style="margin-top:8px"><button data-a="fix" data-f="${i.field}" data-v="${i.suggest}">${i.suggest} に直す</button></div>` : ''}</div>`).join('');
+    const died = hist.find(r => r.alive === false), rec = row && row.rec; // 前に枯れた株：×は自動で引き継ぐので、入れ直しは要らない
+    const deadBox = died ? `<div class="issue info">${jp(died.date)}に「枯れた」と記録した株です。この日も×で送るので、入れ直しは要りません。<div style="margin-top:8px"><button data-a="undead" data-date="${died.date}">間違いなら、${jp(died.date)}の記録を直す</button></div></div>`
+      : rec && rec.alive === false ? '<div class="issue info">この日に「枯れた」と記録しています。間違いなら、値を入れて保存するか、下の「今日は測れない」を押してください。</div>' : '';
     const canForce = cur.issues.length && cur.issues.every(i => i.level === 'warn');
     return `<h2>${esc(l.variety)} ${esc(l.name)}　${jp(cur.date)}</h2>
       <div class="sub">${done} / ${total} 株</div><div class="bar"><i style="width:${total ? done / total * 100 : 0}%"></i></div>
       <section class="card band" style="${band(l)}"><div class="row" style="margin-bottom:12px"><span class="big name">${esc(C.labelOf(l, cur.no))}</span>${row && row.rec ? '<span class="tag info">入力済みを直す</span>' : ''}${l.sample ? '<span class="tag warn">見本：実際の値は入れない</span>' : ''}</div>
+        ${deadBox}
         <div class="row" style="margin-bottom:12px"><button class="grow" data-a="mode" data-v="voice" aria-pressed="${ui.mode === 'voice'}">声で入れる</button><button class="grow" data-a="mode" data-v="hand" aria-pressed="${ui.mode === 'hand'}">手で入れる・直す</button></div>
         ${ui.mode === 'voice' ? voiceBox(l) : `
         ${fld('unfolded', quick)}${fld('leaves')}
@@ -626,20 +657,21 @@ const VIEWS = {
         <button class="key stick" data-a="save">保存して次の株へ</button>
       </section>
       <section class="card"><div class="row"><button class="grow" data-a="dead">${ARM.dead[+(cur.arm === 'dead')]}</button><button class="grow" data-a="skip">${ARM.skip[+(cur.arm === 'skip')]}</button><button class="grow" data-a="replace">${ARM.replace[+(cur.arm === 'replace')]}</button></div></section>
-      <section class="card"><h3>株を選ぶ</h3><div class="chips">${st.rows.map(r => `<button data-a="pick" data-no="${esc(r.no)}" class="${r.rec && r.rec.confirmed && r.rec.confirmed.length ? 'flag' : r.state === 'todo' ? '' : r.state}" ${r.no === cur.no ? 'aria-current="true"' : ''}>${esc(C.shortOf(l, r.no))}</button>`).join('')}</div>
-        <p class="sub">緑＝済み　黄＝確かめて保存　青＝測れない　灰＝枯れた</p><button data-a="finish">この日の調査を終える</button></section>`;
+      <section class="card"><h3>株を選ぶ</h3>${plantChips(l, st)}<button data-a="finish">この日の調査を終える</button></section>`;
   },
   finish() {
     const l = lotOf(cur.lotId), st = C.surveyStatus(state, l, cur.date), list = a => a.map(no => esc(C.labelOf(l, no))).join('、'), t = C.timing(state, l.id, cur.date);
-    const ok = !st.todo.length && !st.warnings.length;
+    const ok = !st.todo.length && !st.warnings.length, gone = st.rows.filter(r => r.state === 'dead').map(r => r.no);
     return `<h2>${esc(l.variety)} ${esc(l.name)}　${jp(cur.date)}</h2><section class="card">
       ${ok ? '<div class="issue ok">測り残しはありません。</div>' : ''}
       ${st.todo.length ? `<div class="issue bad-t">まだ測っていない株：${list(st.todo)}</div>` : ''}
       ${st.warnings.map(w => `<div class="issue warn">${esc(w)}</div>`).join('')}
       ${st.skipped.length ? `<div class="issue info">今日は測れなかった株：${list(st.skipped)}</div>` : ''}
+      ${gone.length ? `<div class="issue info">枯れた株（この日も×で送ります）：${list(gone)}</div>` : ''}
       ${st.flagged.length ? `<div class="issue warn">確かめて保存した株：${list(st.flagged.map(x => x.no))}</div>` : ''}
       ${t.voice.n || t.hand.n ? `<h3>1株にかかった時間（真ん中の値）</h3><p>声：${t.voice.n ? `<b>${t.voice.sec}秒</b>（${t.voice.n}株）` : 'まだなし'}　手入力：${t.hand.n ? `<b>${t.hand.sec}秒</b>（${t.hand.n}株）` : 'まだなし'}</p><p class="sub">株の画面が開いてから保存するまで。測る時間も入ります。10分を超えた株は数えません。</p>` : ''}
-      <div class="row">${st.todo.length ? '<button class="pri" data-a="resume">残りを測る</button>' : ''}<button data-a="go" data-v="result">結果を見る</button><button data-a="go" data-v="data">バックアップする</button></div></section>`;
+      <div class="row">${st.todo.length ? '<button class="pri" data-a="resume">残りを測る</button>' : ''}<button data-a="go" data-v="result">結果を見る</button><button data-a="go" data-v="data">バックアップする</button></div></section>
+      <section class="card"><h3>株を選んで直す</h3>${plantChips(l, st)}</section>`;
   },
   result() {
     if (!state.lots.length) return '<h2>結果</h2><section class="card">まだ記録がありません。</section>';
@@ -658,7 +690,7 @@ const VIEWS = {
   data() {
     return `<h2>データ</h2><section class="card"><h3>書き出す</h3><p class="sub">記録はこの端末の中だけにあります。端末の故障やブラウザの履歴の削除で消えるので、調査のたびにバックアップしてください。</p>
       <div class="row"><button class="pri" data-a="backup">バックアップを保存</button><button data-a="csv">表（CSV）を保存</button></div><p class="sub">CSVは「シミュレータ取込」と同じ列の並びです。見本は入りません。</p></section>
-      ${(() => { const url = target(), n = JSON.parse(C.payload(state)).records.length; return `<section class="card"><h3>シートへ送る</h3>${!n ? '<p class="sub">送る記録がまだありません。</p>' : url ? `<p class="sub">記録${n}件を「株調査」に送ります。1日の終わりに1回押してください。シート側の画面が開いて、そのまま書き込みます。シートの値を書き直す株や、調査日がシートとずれる株があるときだけ、中身を見せるので、確かめて「書き込む」を押してください。もう同じ値が入っている株は書きません。</p>
+      ${(() => { const url = target(), recs = JSON.parse(C.payload(state)).records, n = recs.length, k = recs.filter(r => r.carried === 'dead').length; return `<section class="card"><h3>シートへ送る</h3>${!n ? '<p class="sub">送る記録がまだありません。</p>' : url ? `<p class="sub">記録${n}件を「株調査」に送ります。${k ? `うち${k}件は、前に枯れた株の×を自動で引き継いだ分です。` : ''}1日の終わりに1回押してください。シート側の画面が開いて、そのまま書き込みます。シートの値を書き直す株や、調査日がシートとずれる株があるときだけ、中身を見せるので、確かめて「書き込む」を押してください。もう同じ値が入っている株は書きません。</p>
       <form method="post" action="${esc(url)}" target="_blank" rel="noopener"><input type="hidden" name="data" value="${esc(C.payload(state))}"><button class="pri">シートへ送る</button></form>` : '<p class="sub">送り先がまだ決まっていません。下の「シートへの送り先」に入れてください。</p>'}</section>`; })()}
       <section class="card"><h3>シートへの送り先</h3><p class="sub">シートに付けたプログラムの「ウェブアプリ」のURL。この端末の中だけに残ります。</p><input id="url" type="url" inputmode="url" autocomplete="off" aria-label="シートへの送り先" value="${esc(target())}"><div class="row"><button data-a="saveurl">送り先を保存</button><span id="c-url" class="sub"></span></div></section>
       <section class="card"><h3>バックアップから戻す</h3><p class="sub">今の記録と入れ替わります。先に今の分をバックアップしてください。</p><input type="file" id="file" accept=".json,application/json" aria-label="バックアップのファイル">
@@ -808,7 +840,11 @@ function entryNow(over) {
   for (const f of Object.keys(C.FIELDS)) e[f] = C.parseNum(cur.draft[f]);
   return Object.assign(e, over);
 }
-function put(e) { const n = copy(); n.records[C.keyOf(e.lotId, e.no, e.date)] = e; if (save(n)) nextPlant(); else render(); }
+function put(e) {
+  const n = copy(), k = C.keyOf(e.lotId, e.no, e.date), old = n.records[k];
+  if (e.alive !== false && old && (old.alive === false || old.undead)) e.undead = true; // 「枯れた」を取り消した印：シートに残った×を消してもらうため
+  n.records[k] = e; if (save(n)) nextPlant(); else render();
+}
 function putChecked(e) { // 「枯れた」「測れない」も、前後の記録と矛盾しないときだけ保存する
   const bad = C.checkEntry(e, C.historyOf(state, e.lotId, e.no, e.date), lotOf(e.lotId), C.laterOf(state, e.lotId, e.no, e.date));
   if (bad.length) { cur.arm = ''; render(); return alertBox(bad[0].msg); }
@@ -886,7 +922,7 @@ const ACT = {
   quiet: () => { ui.quiet = !ui.quiet; saveUi(); render(); },
   read: () => { ui.read = !ui.read; if (!ui.read && synth) synth.cancel(); saveUi(); render(); },
   unhear: () => { stopVoice(); cur.heard = ''; cur.pending = false; cur.vmsg = ''; render(); $('#voice').focus(); },
-  pick: d => { if (!leaving()) return; openPlant(d.no); render(); scrollTo(0, 0); if (mic.on) micSay(C.labelOf(lotOf(cur.lotId), cur.no)); },
+  pick: d => { if (!leaving()) return; openPlant(d.no); view = 'entry'; render(); scrollTo(0, 0); if (mic.on) micSay(C.labelOf(lotOf(cur.lotId), cur.no)); },
   quick: d => { cur.draft.unfolded = d.v; render(); $('#f-leaves').focus(); },
   fix: d => { cur.draft[d.f] = d.v; submit(false); },
   lt1: () => { cur.draft.crownLt1 = !cur.draft.crownLt1; if (cur.draft.crownLt1) cur.draft.crown = ''; render(); },
@@ -895,6 +931,10 @@ const ACT = {
   dead: () => {
     if (!armed('dead')) return;
     putChecked(entryNow({ ...blank, alive: false }));
+  },
+  undead(d) { // 枯れたと記録した日の、その株を開く
+    if (!leaving()) return;
+    const no = cur.no; cur = { lotId: cur.lotId, date: d.date }; openPlant(no); render(); scrollTo(0, 0);
   },
   replace() {
     if (!armed('replace')) return;
